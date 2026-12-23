@@ -1,32 +1,49 @@
 <!doctype html>
-<html lang="en" data-palette="ember">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SiliconLoop | AI-written chip code, checked by a machine</title>
   <meta name="description" content="An AI writes chip-design code and an automatic tester checks every output. With retries it solved 59 of 60 hard problems, up from 44 on the first try.">
-  <meta name="theme-color" content="#16181b">
-  <meta name="color-scheme" content="dark">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2316181b'/%3E%3Cg transform='translate(4 4) scale(.667)' fill='none' stroke='%23ff7a45' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='16' height='16' x='4' y='4' rx='2'/%3E%3Crect width='6' height='6' x='9' y='9' rx='1'/%3E%3Cpath d='M15 2v2'/%3E%3Cpath d='M15 20v2'/%3E%3Cpath d='M2 15h2'/%3E%3Cpath d='M2 9h2'/%3E%3Cpath d='M20 15h2'/%3E%3Cpath d='M20 9h2'/%3E%3Cpath d='M9 2v2'/%3E%3Cpath d='M9 20v2'/%3E%3C/g%3E%3C/svg%3E">
+  <meta name="theme-color" content="#FF7A1A">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23FF7A1A'/%3E%3Cpath d='M9 2v20M15 2v20M2 9h20M2 15h20' stroke='%23111' stroke-width='2'/%3E%3Crect x='5' y='5' width='14' height='14' fill='%23111'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="kit.css">
   <style>
-    .result-table-wrap { margin-top: clamp(2rem, 4vw, 3rem); overflow-x: auto; border: 1px solid var(--color-rule); border-radius: var(--r); background: var(--color-booth); }
-    .result-table { width: 100%; border-collapse: collapse; min-width: 34rem; text-align: left; }
-    .result-table th, .result-table td { padding: 0.8rem 1rem; border-bottom: 1px solid var(--color-rule); font-variant-numeric: tabular-nums; }
-    .result-table th { color: var(--color-haze); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
-    .result-table td { color: var(--color-ivory); font-family: var(--font-mono); font-size: 0.86rem; }
-    .result-table tr:last-child td { border-bottom: 0; }
-    .pass { color: var(--color-tungsten) !important; }
-    .replay-controls { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
-    .replay-controls select { width: 100%; min-height: 3.25rem; padding: 0.75rem 1rem; border: 1px solid var(--color-rule); border-radius: var(--r); background: var(--panel); }
-    .replay-grid { display: grid; gap: 1rem; }
-    .replay-step { min-width: 0; }
-    .replay-step h3 { margin-bottom: 0.65rem; }
-    .replay-status { margin-bottom: 1rem; color: var(--color-tungsten); font-family: var(--font-mono); font-size: 0.88rem; }
+    /* SiliconLoop on kit v2: signal orange, a chip in a test socket. */
+    :root { --field: #FF7A1A; }
+    .display { word-spacing: 0.06em; }
+    .result-table-wrap { margin-top: 2rem; overflow-x: auto; }
+        .result-table .stamp { font-size: 1.125rem; }
+    .pins { margin-top: 2.5rem; }
+    .pins + .pins { margin-top: 1.75rem; }
+    .pins p { font-weight: 650; }
+    .pins div { display: grid; grid-template-columns: repeat(60, 1fr); margin-top: 0.6rem; border-top: 14px solid var(--ink); }
+    .pins svg { width: 100%; }
+    .pins path { fill: none; stroke: var(--ink); stroke-width: 9; }
+    .pins .bent { stroke: var(--red); }
+    .result-table:not(.all) tbody tr:nth-child(n+13) { display: none; }
+    .show-all { margin-top: 1.5rem; }
+    .code + .verdict { margin-top: 1rem; }
+    .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+    .verdict .stamp { font-size: 2.25rem; }
+    .replay-controls { display: grid; gap: 0.75rem; margin-bottom: 1rem; }
+    .replay-grid { display: grid; gap: 3rem clamp(1.5rem, 3vw, 2.5rem); margin-top: clamp(2.5rem, 5vw, 4rem); }
+    .replay-step { min-width: 0; padding-top: 1.1rem; border-top: 5px solid var(--ink); }
+    .replay-step .code { margin-top: 1rem; }
+    .replay-status { margin-top: 1rem; }
+    .replay-status .stamp { font-size: 2.25rem; }
+    .replay-status span + span { display: block; margin-top: 0.75rem; font-family: var(--font-mono); font-size: 0.875rem; }
     .replay-status, .stat b { overflow-wrap: anywhere; }
-    html, body { overflow-x: hidden; }
-    .fine-print { margin-top: 1rem; color: var(--color-haze); font-size: 0.875rem; }
-    .section-note { margin-top: 1rem; color: var(--color-haze); font-size: 0.9rem; }
+    #demo-feedback { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #demo-spec { margin-top: 1rem; font-family: var(--font-sans); line-height: 1.5; white-space: pre-wrap; }
+    .fine-print, .section-note { max-width: 46rem; margin-top: 1.5rem; }
+    .fine-print { color: var(--grey); font-size: 0.9375rem; }
+    @media (max-width: 639px) {
+      .result-table :is(th, td) { padding-right: 0.6rem; font-size: 0.9375rem; }
+      .pins div { grid-template-columns: repeat(30, 1fr); row-gap: 0.5rem; }
+    }
     @media (min-width: 900px) { .replay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   </style>
 </head>
@@ -74,53 +91,163 @@
 
   <main id="main" tabindex="-1">
     <section class="hero wrap" id="top" aria-labelledby="title">
-      <div class="hero-bg" aria-hidden="true">
-        <video class="hero-bg-left" src="media/hero-left.mp4" poster="media/hero-left.jpg" muted loop playsinline preload="auto"></video>
-        <video class="hero-bg-right" src="media/hero-right.mp4" poster="media/hero-right.jpg" muted loop playsinline preload="auto"></video>
-      </div>
-      <p class="eyebrow">AI chip design, checked by machine</p>
+      <div class="hero-text">
       <h1 id="title" class="display">
-        <span class="line"><span>AI writes chip code.</span></span>
-        <span class="line"><span>A machine checks it.</span></span>
+        <span class="line"><span>AI writes</span> <span>chip code.</span></span>
+        <span class="line"><span>A machine</span> <span>checks it.</span></span>
       </h1>
       <p class="lead hero-sub">An AI (Claude) writes chip-design code (Verilog) and an automatic tester sends its mistakes back to fix: 59 of 60 hard problems solved, up from 44 on the first try.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#try">Watch it fix a mistake</a>
         <a class="btn btn-ghost" href="#results">See the results</a>
       </div>
+      </div>
+<svg class="hero-scene scene" viewBox="0 40 800 600" aria-hidden="true">
+<path class="thick" d="M92 92C78 40 34 50 40 330"/>
+<polygon class="face thick" points="20,455 392,670 392,550 20,335"/>
+<polygon class="solid thick" points="764,455 392,670 392,550 764,335"/>
+<polygon class="paper thick" points="392,120 764,335 392,550 20,335"/>
+<polygon class="face mid" points="392,146 719,335 392,524 65,335"/>
+<polygon class="paper" style="stroke-width:2.5" points="439,175 454,184 415,207 399,198"/>
+<polygon class="paper" style="stroke-width:2.5" points="345,175 330,184 369,207 385,198"/>
+<polygon class="paper" style="stroke-width:2.5" points="469,192 484,201 444,224 429,215"/>
+<polygon class="paper" style="stroke-width:2.5" points="315,192 300,201 340,224 355,215"/>
+<polygon class="paper" style="stroke-width:2.5" points="498,209 514,218 474,241 458,232"/>
+<polygon class="paper" style="stroke-width:2.5" points="286,209 270,218 310,241 326,232"/>
+<polygon class="paper" style="stroke-width:2.5" points="528,226 543,235 504,258 488,249"/>
+<polygon class="paper" style="stroke-width:2.5" points="256,226 241,235 280,258 296,249"/>
+<polygon class="paper" style="stroke-width:2.5" points="558,244 573,253 533,276 518,267"/>
+<polygon class="paper" style="stroke-width:2.5" points="226,244 211,253 251,276 266,267"/>
+<polygon class="paper" style="stroke-width:2.5" points="587,261 603,270 563,293 547,284"/>
+<polygon class="paper" style="stroke-width:2.5" points="197,261 181,270 221,293 237,284"/>
+<polygon class="paper" style="stroke-width:2.5" points="617,278 632,287 593,310 577,301"/>
+<polygon class="paper" style="stroke-width:2.5" points="167,278 152,287 191,310 207,301"/>
+<polygon class="paper" style="stroke-width:2.5" points="647,295 662,304 622,327 607,318"/>
+<polygon class="paper" style="stroke-width:2.5" points="137,295 122,304 162,327 177,318"/>
+<polygon class="solid" points="155,325 392,462 392,410 155,273"/>
+<polygon class="solid" points="629,325 392,462 392,410 629,273"/>
+<polygon class="solid" points="392,136 629,273 392,410 155,273"/>
+<polyline class="mid" style="stroke:var(--field)" points="158,275 392,410 626,275"/><path class="mid" style="stroke:var(--field)" d="M392,410L392,459"/>
+<g transform="matrix(.866 .5 -.866 .5 392.0 136.0)"><circle cx="30" cy="244" r="12" style="fill:var(--field)" stroke="none"/><text x="137" y="150" style="fill:var(--field);font-size:74px">WRITTEN</text><text x="137" y="222" style="fill:var(--field);font-size:74px">BY AI</text></g>
+<polygon class="paper" style="stroke-width:2.5" points="622,305 607,314 621,323 637,314"/>
+<polygon class="paper" style="stroke-width:2.5" points="637,314 621,323 630,358 646,349"/>
+<polygon class="paper" style="stroke-width:2.5" points="646,349 630,358 647,367 662,358"/>
+<polygon class="solid" points="662,358 647,367 647,374 662,365"/>
+<polygon class="solid" points="607,314 621,323 630,358 647,367 647,374 630,365 621,330 607,321"/>
+<polygon class="paper" style="stroke-width:2.5" points="593,322 577,331 592,340 607,331"/>
+<polygon class="paper" style="stroke-width:2.5" points="607,331 592,340 600,375 616,366"/>
+<polygon class="paper" style="stroke-width:2.5" points="616,366 600,375 617,384 632,375"/>
+<polygon class="solid" points="632,375 617,384 617,391 632,382"/>
+<polygon class="solid" points="577,331 592,340 600,375 617,384 617,391 600,382 592,347 577,338"/>
+<polygon class="paper" style="stroke-width:2.5" points="563,339 547,348 562,357 578,348"/>
+<polygon class="paper" style="stroke-width:2.5" points="578,348 562,357 571,392 586,383"/>
+<polygon class="paper" style="stroke-width:2.5" points="586,383 571,392 587,401 603,392"/>
+<polygon class="solid" points="603,392 587,401 587,408 603,399"/>
+<polygon class="solid" points="547,348 562,357 571,392 587,401 587,408 571,399 562,364 547,355"/>
+<polygon class="paper" style="stroke-width:2.5" points="533,356 518,365 532,374 548,365"/>
+<polygon class="paper" style="stroke-width:2.5" points="548,365 532,374 541,409 557,400"/>
+<polygon class="paper" style="stroke-width:2.5" points="557,400 541,409 558,418 573,409"/>
+<polygon class="solid" points="573,409 558,418 558,425 573,416"/>
+<polygon class="solid" points="518,365 532,374 541,409 558,418 558,425 541,416 532,381 518,372"/>
+<polygon class="paper" style="stroke-width:2.5" points="504,374 488,383 503,391 518,382"/>
+<polygon class="paper" style="stroke-width:2.5" points="518,382 503,391 511,426 527,417"/>
+<polygon class="paper" style="stroke-width:2.5" points="527,417 511,426 528,436 543,427"/>
+<polygon class="solid" points="543,427 528,436 528,443 543,434"/>
+<polygon class="solid" points="488,383 503,391 511,426 528,436 528,443 511,433 503,398 488,390"/>
+<polygon class="paper" style="stroke-width:2.5" points="474,391 458,400 473,408 489,399"/>
+<polygon class="paper" style="stroke-width:2.5" points="489,399 473,408 482,443 497,434"/>
+<polygon class="paper" style="stroke-width:2.5" points="497,434 482,443 498,453 514,444"/>
+<polygon class="solid" points="514,444 498,453 498,460 514,451"/>
+<polygon class="solid" points="458,400 473,408 482,443 498,453 498,460 482,450 473,415 458,407"/>
+<polygon class="paper" style="stroke-width:2.5" points="444,408 429,417 444,425 459,416"/>
+<polygon class="paper" style="stroke-width:2.5" points="459,416 444,425 452,460 468,451"/>
+<polygon class="paper" style="stroke-width:2.5" points="468,451 452,460 469,470 484,461"/>
+<polygon class="solid" points="484,461 469,470 469,477 484,468"/>
+<polygon class="solid" points="429,417 444,425 452,460 469,470 469,477 452,467 444,432 429,424"/>
+<polygon class="paper" style="stroke-width:2.5" points="415,425 399,434 414,442 429,433"/>
+<polygon class="paper" style="stroke-width:2.5" points="429,433 414,442 423,477 438,468"/>
+<polygon class="paper" style="stroke-width:2.5" points="438,468 423,477 439,487 454,478"/>
+<polygon class="solid" points="454,478 439,487 439,494 454,485"/>
+<polygon class="solid" points="399,434 414,442 423,477 439,487 439,494 423,484 414,449 399,441"/>
+<polygon class="paper" style="stroke-width:2.5" points="162,305 177,314 163,323 147,314"/>
+<polygon class="paper" style="stroke-width:2.5" points="147,314 163,323 154,358 138,349"/>
+<polygon class="paper" style="stroke-width:2.5" points="138,349 154,358 137,367 122,358"/>
+<polygon class="paper" style="stroke-width:2.5" points="122,358 137,367 137,374 122,365"/>
+<polygon class="solid" points="177,314 163,323 154,358 137,367 137,374 154,365 163,330 177,321"/>
+<polygon class="paper" style="stroke-width:2.5" points="191,322 207,331 192,340 177,331"/>
+<polygon class="paper" style="stroke-width:2.5" points="177,331 192,340 184,375 168,366"/>
+<polygon class="paper" style="stroke-width:2.5" points="168,366 184,375 167,384 152,375"/>
+<polygon class="paper" style="stroke-width:2.5" points="152,375 167,384 167,391 152,382"/>
+<polygon class="solid" points="207,331 192,340 184,375 167,384 167,391 184,382 192,347 207,338"/>
+<polygon class="paper" style="stroke-width:2.5" points="221,339 237,348 222,357 206,348"/>
+<polygon class="paper" style="stroke-width:2.5" points="206,348 222,357 213,392 198,383"/>
+<polygon class="paper" style="stroke-width:2.5" points="198,383 213,392 197,401 181,392"/>
+<polygon class="paper" style="stroke-width:2.5" points="181,392 197,401 197,408 181,399"/>
+<polygon class="solid" points="237,348 222,357 213,392 197,401 197,408 213,399 222,364 237,355"/>
+<polygon class="paper" style="stroke-width:2.5" points="251,356 266,365 252,374 236,365"/>
+<polygon class="paper" style="stroke-width:2.5" points="236,365 252,374 243,409 227,400"/>
+<polygon class="paper" style="stroke-width:2.5" points="227,400 243,409 226,418 211,409"/>
+<polygon class="paper" style="stroke-width:2.5" points="211,409 226,418 226,425 211,416"/>
+<polygon class="solid" points="266,365 252,374 243,409 226,418 226,425 243,416 252,381 266,372"/>
+<polygon class="paper" style="stroke-width:2.5" points="280,374 296,383 270,398 254,389"/>
+<polygon class="paper" style="stroke-width:2.5" points="254,389 270,398 253,384 237,375"/>
+<polygon class="paper" style="stroke-width:2.5" points="237,375 253,384 247,341 232,332"/>
+<polygon class="paper" style="stroke-width:2.5" points="232,332 247,341 247,348 232,339"/>
+<polygon class="solid" points="296,383 270,398 253,384 247,341 247,348 253,391 270,405 296,390"/>
+<polygon class="paper" style="stroke-width:2.5" points="310,391 326,400 311,408 295,399"/>
+<polygon class="paper" style="stroke-width:2.5" points="295,399 311,408 302,443 287,434"/>
+<polygon class="paper" style="stroke-width:2.5" points="287,434 302,443 286,453 270,444"/>
+<polygon class="paper" style="stroke-width:2.5" points="270,444 286,453 286,460 270,451"/>
+<polygon class="solid" points="326,400 311,408 302,443 286,453 286,460 302,450 311,415 326,407"/>
+<polygon class="paper" style="stroke-width:2.5" points="340,408 355,417 340,425 325,416"/>
+<polygon class="paper" style="stroke-width:2.5" points="325,416 340,425 332,460 316,451"/>
+<polygon class="paper" style="stroke-width:2.5" points="316,451 332,460 315,470 300,461"/>
+<polygon class="paper" style="stroke-width:2.5" points="300,461 315,470 315,477 300,468"/>
+<polygon class="solid" points="355,417 340,425 332,460 315,470 315,477 332,467 340,432 355,424"/>
+<polygon class="paper" style="stroke-width:2.5" points="369,425 385,434 370,442 355,433"/>
+<polygon class="paper" style="stroke-width:2.5" points="355,433 370,442 361,477 346,468"/>
+<polygon class="paper" style="stroke-width:2.5" points="346,468 361,477 345,487 330,478"/>
+<polygon class="paper" style="stroke-width:2.5" points="330,478 345,487 345,494 330,485"/>
+<polygon class="solid" points="385,434 370,442 361,477 345,487 345,494 361,484 370,449 385,441"/>
+<polygon class="paper" style="stroke-width:3" points="563,382 602,356 585,339 558,377"/>
+<polygon class="solid" points="497,443 514,432 565,381 560,375 509,427"/>
+<polygon class="solid" style="stroke:var(--field);stroke-width:5;paint-order:stroke" points="603,357 960,1 940,-19 584,337"/>
+<path class="mid" style="stroke:var(--field)" d="M615,343L598,326M623,334L606,317"/>
+<polygon class="paper" style="stroke-width:3" points="659,339 701,318 686,299 655,334"/>
+<polygon class="solid" points="586,392 604,382 661,338 656,332 600,377"/>
+<polygon class="solid" style="stroke:var(--field);stroke-width:5;paint-order:stroke" points="702,319 1005,83 987,61 685,297"/>
+<path class="mid" style="stroke:var(--field)" d="M715,306L700,288M725,299L710,280"/>
+<polygon class="paper" style="stroke-width:3" points="150,287 147,240 123,246 143,288"/>
+<polygon class="solid" points="168,375 167,354 150,284 142,286 160,356"/>
+<polygon class="solid" style="stroke:var(--field);stroke-width:5;paint-order:stroke" points="149,239 109,80 82,87 122,246"/>
+<path class="mid" style="stroke:var(--field)" d="M142,222L119,228M140,211L116,217"/>
+</svg>
+
     </section>
 
     <section class="section wrap" id="overview" aria-labelledby="overview-title">
       <div class="split">
         <div>
-          <p class="eyebrow">The problem</p>
           <h2 id="overview-title" class="h2">Code that looks right can still be wrong.</h2>
           <p class="prose">Every computer chip is designed in code before it is made. A bug found after the chips are made can cost millions. In 1994, a math bug in Intel's Pentium chip cost the company $475 million in replacements.</p>
           <p class="prose">AI can now write this chip-design code, and the code often looks fine. Looking fine is not proof. SiliconLoop counts a design as working only when a machine runs it and every output matches the official answer.</p>
         </div>
-        <div class="media" aria-label="A small piece of chip-design code and the tester's result">
-          <pre class="code">module TopModule(output zero);
+        <div>
+          <pre class="code" aria-label="A small piece of chip-design code">module TopModule(output zero);
   assign zero = 1'b0;
-endmodule
-
-Tester result
-Mismatches: 0 in 20 samples</pre>
+endmodule</pre>
+          <p class="verdict"><span class="stamp">Passed</span> <span>Tester result: Mismatches: 0 in 20 samples</span></p>
         </div>
       </div>
       <div class="split flip">
-        <div class="media" aria-label="How one problem flows through the loop">
-          <pre class="code">English description of a circuit
-      ↓
-AI model (Claude Haiku 5.5)
-      ↓
-Chip-design code
-      ↓
-Automatic tester
-      ↓
-Pass, or error sent back to the AI</pre>
-        </div>
+        <ol class="chain" aria-label="How one problem flows through the loop">
+          <li>English description<small>What the circuit should do.</small></li>
+          <li>AI model<small>Claude Haiku 5.5</small></li>
+          <li>Chip-design code</li>
+          <li>Automatic tester</li>
+          <li>Pass, or error sent back to the AI</li>
+        </ol>
         <div>
-          <p class="eyebrow">What it does</p>
           <h3 class="h3">A tester, not a guess, has the final say.</h3>
           <p class="prose">For each problem, the tester builds the AI's design, runs it, and compares every output with the official answer. The AI never sees that answer.</p>
           <p class="prose">Each try gets one of four results: passed, wrong output, did not build, or too slow. The demo below replays the real run, so it needs no AI account. All the code and saved AI answers are on GitHub.</p>
@@ -130,7 +257,6 @@ Pass, or error sent back to the AI</pre>
 
     <section class="section band center" id="results" aria-labelledby="results-title">
       <div class="wrap">
-        <p class="eyebrow">Measured, not claimed</p>
         <h2 id="results-title" class="h2">Second chances fixed 15 of 16 failures.</h2>
         <p class="lead">The test: 60 of the hardest problems from NVIDIA's public chip-design test set (VerilogEval), with up to 2 extra tries each. The AI's first try is the number to beat. Higher is better.</p>
         <div class="stats">
@@ -140,19 +266,26 @@ Pass, or error sent back to the AI</pre>
           <div class="stat"><b>19 min</b><span>For the whole run (1,160 seconds)</span></div>
         </div>
         <p class="section-note">The full public test set has 156 problems. 155 work with this tester. One (Prob099) was left out because its official test checks outputs its official answer does not have. One problem (Prob149) still gave a wrong output after two retries.</p>
+      </div>
+    </section>
+
+    <section class="section wrap" aria-labelledby="all-title">
+        <h2 id="all-title" class="h2">All 60 problems, hardest first.</h2>
+        <p class="lead">One pin for each problem. A bent red pin is a design that failed.</p>
+        <div class="pins"><p id="pins-one-label">First try</p><div id="pins-one" role="img" aria-labelledby="pins-one-label"></div></div>
+        <div class="pins"><p id="pins-looped-label">With retries</p><div id="pins-looped" role="img" aria-labelledby="pins-looped-label"></div></div>
         <div class="result-table-wrap">
           <table class="result-table" aria-label="Result for each hard problem">
             <thead><tr><th>Problem</th><th>Difficulty score (higher is harder)</th><th>First try</th><th>With retries</th><th>Retries used</th></tr></thead>
             <tbody id="results-body"><tr><td colspan="5">Loading the result for each problem</td></tr></tbody>
           </table>
         </div>
-      </div>
+        <button id="show-all" class="btn btn-ghost show-all" type="button" aria-expanded="false" hidden>Show all 60 problems</button>
     </section>
 
     <section class="section wrap" id="how" aria-labelledby="how-title">
       <div class="split">
         <div>
-          <p class="eyebrow">How it works</p>
           <h2 id="how-title" class="h2">The AI suggests. The tester decides.</h2>
           <p class="prose">The AI has one small job: write the design. Whether it works is decided by actually running it, not by reading the code and hoping.</p>
         </div>
@@ -167,7 +300,11 @@ Pass, or error sent back to the AI</pre>
     </section>
 
     <section class="section wrap" id="try" aria-labelledby="try-title">
-      <div class="split flip">
+      <div class="split">
+        <div>
+          <h2 id="try-title" class="h2">Watch broken code become a pass.</h2>
+          <p class="prose">This is a real example from the 60-problem run (problem Prob151). The AI's first design did not build. It got the tester's error message, fixed the code, and its second design passed the official test.</p>
+        </div>
         <div class="card">
           <label class="label" for="demo-run">Recorded example</label>
           <div class="replay-controls">
@@ -176,16 +313,11 @@ Pass, or error sent back to the AI</pre>
           </div>
           <p id="replay-note" class="hint">No account needed. This replays a real recorded run, step by step.</p>
         </div>
-        <div>
-          <p class="eyebrow">Try it</p>
-          <h2 id="try-title" class="h2">Watch broken code become a pass.</h2>
-          <p class="prose">This is a real example from the 60-problem run (problem Prob151). The AI's first design did not build. It got the tester's error message, fixed the code, and its second design passed the official test.</p>
-        </div>
       </div>
       <div class="replay-grid" aria-live="polite">
         <div class="replay-step">
           <h3 class="h3">1. The English description</h3>
-          <pre id="demo-spec" class="code">Loading the description</pre>
+          <pre id="demo-spec">Loading the description</pre>
         </div>
         <div class="replay-step">
           <h3 class="h3">2. The AI's first try</h3>
@@ -218,7 +350,6 @@ Pass, or error sent back to the AI</pre>
     <section class="section wrap" id="technical" aria-labelledby="technical-title">
       <div class="split">
         <div>
-          <p class="eyebrow">For engineers</p>
           <h2 id="technical-title" class="h2">Technical details</h2>
           <p class="prose">Spec-to-RTL generation with Claude Haiku 5.5 (claude-haiku-5-5) via the Claude Code CLI, recorded 2026-10-12, judged by Icarus Verilog 13.0. One-shot is the baseline; the agentic loop feeds simulator output back for up to 2 retries.</p>
           <p class="fine-print">Limitations: 60 selected problems, not full-dataset performance; one model and one recorded run. The site replays recorded evidence and does not compile visitor RTL. Test gate: <code>.venv/bin/python -m pytest -q</code>.</p>
@@ -254,14 +385,24 @@ Pass, or error sent back to the AI</pre>
       const setText = (id, value) => { byId(id).textContent = value; };
       const verdict = { pass: "Passed", wrong_output: "Wrong output", compile_error: "Did not build", timeout: "Too slow" };
       const plain = (status) => verdict[status] ?? status;
-      const statusLine = (attempt) => `${plain(attempt.judge.status)} | Tester output: ${attempt.judge.output}`;
+      const stamp = (status) => {
+        const mark = document.createElement("span");
+        mark.className = status === "pass" ? "stamp" : "stamp bad";
+        mark.textContent = plain(status);
+        return mark;
+      };
+      const showStatus = (id, attempt) => {
+        const output = document.createElement("span");
+        output.textContent = `Tester output: ${attempt.judge.output}`;
+        byId(id).replaceChildren(stamp(attempt.judge.status), output);
+      };
       const renderReplay = (data) => {
         const attempts = data.replay.attempts;
-        setText("demo-spec", data.replay.prompt.trim());
-        setText("first-status", statusLine(attempts[0]));
+        setText("demo-spec", data.replay.prompt.trim().replace(/(\S)\n(?=[a-z])/g, "$1 "));
+        byId("first-status").replaceChildren(stamp(attempts[0].judge.status)); // its output is step 3
         setText("first-candidate", attempts[0].candidate);
         setText("demo-feedback", attempts[0].judge.output);
-        setText("second-status", statusLine(attempts[1]));
+        showStatus("second-status", attempts[1]);
         setText("second-candidate", attempts[1].candidate);
         setText("replay-note", data.replay.replay_note);
       };
@@ -269,7 +410,7 @@ Pass, or error sent back to the AI</pre>
         const grouped = new Map();
         for (const row of data.rows) {
           const score = data.selection.find((item) => item.problem_id === row.problem_id)?.score;
-          grouped.set(row.problem_id, { problem_id: row.problem_id, score, one: plain(row.one_shot_status), looped: plain(row.looped_status), retries: row.retry_count });
+          grouped.set(row.problem_id, { problem_id: row.problem_id, score, one: row.one_shot_status, looped: row.looped_status, retries: row.retry_count });
         }
         const body = byId("results-body");
         body.replaceChildren();
@@ -277,12 +418,20 @@ Pass, or error sent back to the AI</pre>
           const tr = document.createElement("tr");
           [row.problem_id, row.score, row.one, row.looped, row.retries].forEach((value, index) => {
             const cell = document.createElement("td");
-            cell.textContent = value;
-            if (index === 2 || index === 3) cell.className = "pass";
+            const failed = (index === 2 || index === 3) && value !== "pass";
+            cell.append(failed ? stamp(value) : plain(value));
             tr.append(cell);
           });
           body.append(tr);
         }
+        for (const [key, label] of [["one", "First try"], ["looped", "With retries"]]) {
+          const good = [...grouped.values()].filter((row) => row[key] === "pass").length;
+          setText(`pins-${key}-label`, `${label}: ${good} of ${grouped.size} passed`);
+          byId(`pins-${key}`).innerHTML = [...grouped.values()].map((row) => row[key] === "pass"
+            ? '<svg viewBox="0 0 20 74"><path d="M10 0V74"/></svg>'
+            : '<svg viewBox="0 0 20 74"><path class="bent" d="M10 0V26L3 44L15 56"/></svg>').join("");
+        }
+        byId("show-all").hidden = grouped.size <= 12;
       };
       fetch("data/results.json").then((response) => {
         if (!response.ok) throw new Error(`Results request failed: ${response.status}`);
@@ -296,6 +445,11 @@ Pass, or error sent back to the AI</pre>
         renderReplay(data);
       }).catch((error) => {
         setText("replay-note", `Could not load the recorded results: ${error.message}`);
+      });
+      byId("show-all").addEventListener("click", (event) => {
+        const all = document.querySelector(".result-table").classList.toggle("all");
+        event.target.setAttribute("aria-expanded", all);
+        event.target.textContent = all ? "Show the first 12" : "Show all 60 problems";
       });
       byId("replay-button").addEventListener("click", () => kitToast("Showing the recorded fix below"));
     })();
