@@ -66,7 +66,7 @@ body {
 
 /* Type: one family. Condensed and heavy for headings, plain for reading. */
 .display, .h2, .h3, .stat b, .steps li::before, .btn {
-  font-stretch: 68%; font-weight: 800; text-transform: uppercase; letter-spacing: -0.015em;
+  font-stretch: 68%; font-weight: 800; text-transform: uppercase; letter-spacing: -0.015em; word-spacing: 0.06em;
 }
 .display { font-size: clamp(3.4rem, 1.9rem + 5.4vw, 6.9rem); line-height: 0.9; letter-spacing: -0.025em; }
 .h2 { max-width: 16em; font-size: clamp(2.3rem, 1.5rem + 3vw, 4.25rem); line-height: 0.94; text-wrap: balance; }
@@ -172,7 +172,7 @@ body {
 .control:focus { outline: 3px solid var(--ink); outline-offset: 2px; }
 .control::placeholder { color: var(--grey); opacity: 1; }
 select.control { appearance: none; padding-right: 2.75rem; background: var(--page) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9'%3E%3Cpath d='M0 0h14L7 9z' fill='%23111'/%3E%3C/svg%3E") no-repeat right 1rem center / 14px 9px; }
-textarea.control { max-height: 22rem; field-sizing: content; resize: vertical; }
+textarea.control { min-height: 7rem; max-height: 22rem; field-sizing: content; resize: vertical; }
 input[type="range"] { accent-color: var(--ink); min-height: 44px; }
 input:is([type="checkbox"], [type="radio"]) { width: 22px; height: 22px; accent-color: var(--ink); }
 .hint { margin-top: 0.45rem; font-size: 0.9375rem; color: var(--grey); }
