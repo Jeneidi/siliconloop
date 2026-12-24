@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SiliconLoop | AI-written chip code, checked by a machine</title>
-  <meta name="description" content="Claude passed 41 of 60 Verilog tests on one try, 48 with blind retries and 56 with feedback. One enum type change accounts for 13 of the 15 gains.">
+  <meta name="description" content="Claude passed 41 of 60 chip design tests on its first try, 48 with retries alone and 56 with error messages. One change accounted for 13 of the 15 gains.">
   <meta name="theme-color" content="#FF7A1A">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23FF7A1A'/%3E%3Cpath d='M9 2v20M15 2v20M2 9h20M2 15h20' stroke='%23111' stroke-width='2'/%3E%3Crect x='5' y='5' width='14' height='14' fill='%23111'/%3E%3C/svg%3E">
@@ -93,10 +93,10 @@
     <section class="hero wrap" id="top" aria-labelledby="title">
       <div class="hero-text">
       <h1 id="title" class="display">
-        <span class="line"><span>AI writes</span> <span>chip code.</span></span>
-        <span class="line"><span>A machine</span> <span>checks it.</span></span>
+        <span class="line"><span>AI designs</span> <span>a circuit.</span></span>
+        <span class="line"><span>We test</span> <span>its answers.</span></span>
       </h1>
-      <p class="lead hero-sub">Claude passed 41 of 60 chip-design tests on its first try. It passed 48 with two chances to try again and 56 when it also saw the errors. One compiler rule explains most of the gain.</p>
+      <p class="lead hero-sub">SiliconLoop runs automatic tests so chip designers can spot mistakes before they make a chip. Claude passed 41 of 60 tests on its first try. With up to two more tries, it passed 48 without seeing its mistakes and 56 with error messages. In a separate check, fixing just one coding error reproduced 13 of the 15 extra passes over the first try.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#try">Watch it fix a mistake</a>
         <a class="btn btn-ghost" href="#results">See the results</a>
@@ -230,27 +230,27 @@
         <div>
           <h2 id="overview-title" class="h2">Code that looks right can still be wrong.</h2>
           <p class="prose">Every computer chip is designed in code before it is made. A bug found after the chips are made can cost millions. In 1994, a math bug in Intel's Pentium chip cost the company $475 million in replacements.</p>
-          <p class="prose">AI can now write this chip-design code, and the code often looks fine. Looking fine is not proof. SiliconLoop counts a design as working only when a machine runs it and every output matches the official answer.</p>
+          <p class="prose">Claude writes code from a description of what a chip should do. SiliconLoop runs the design and checks every answer against the official one. The design must finish the test and get every answer right.</p>
         </div>
         <div>
-          <pre class="code" aria-label="A small piece of chip-design code">module TopModule(output zero);
+          <pre class="code source-text" aria-label="A small piece of chip-design code">module TopModule(output zero);
   assign zero = 1'b0;
 endmodule</pre>
-          <p class="verdict"><span class="stamp">Passed</span> <span>Tester result: Mismatches: 0 in 20 samples</span></p>
+          <p class="verdict"><span class="stamp">Passed</span> <span>0 wrong answers in 20 checks</span></p>
         </div>
       </div>
       <div class="split flip">
-        <ol class="chain" aria-label="How one problem flows through the loop">
+        <ol class="chain" aria-label="How the tester checks a design">
           <li>English description<small>What the circuit should do.</small></li>
-          <li>AI model<small>Claude Haiku 5.5</small></li>
-          <li>Chip-design code</li>
-          <li>Automatic tester</li>
+          <li>AI writes a design<small>Claude</small></li>
+          <li>Instructions for the circuit</li>
+          <li>A program checks each answer</li>
           <li>Pass, or error sent back to the AI</li>
         </ol>
         <div>
-          <h3 class="h3">A tester, not a guess, has the final say.</h3>
-          <p class="prose">For each problem, the tester builds the AI's design, runs it, and compares every output with the official answer. The AI never sees that answer.</p>
-          <p class="prose">A design can pass, give a wrong output, fail to compile or time out. The demo replays a recorded run, so it needs no account.</p>
+          <h3 class="h3">What counts as a pass?</h3>
+          <p class="prose">The tester runs each design on a computer before anyone makes a chip. Claude never sees the official answer.</p>
+          <p class="prose">A design can pass, give a wrong answer, fail to start or run out of time. The demo replays a recorded run, so it needs no account.</p>
         </div>
       </div>
     </section>
@@ -258,30 +258,30 @@ endmodule</pre>
     <section class="section band center" id="results" aria-labelledby="results-title">
       <div class="wrap">
         <h2 id="results-title" class="h2">Where did the 15 extra passes come from?</h2>
-        <p class="lead">Both methods started with the same 60 designs. A blind retry used the original description alone. A feedback retry also showed Claude its last design and the tester's output. Each problem got up to three tries, stopping at the first pass.</p>
+        <p class="lead">Both methods started with the same 60 designs. In one test, we just repeated the original request. In the other, we also showed Claude its last design and the tester’s messages. Each problem got up to three tries, stopping at the first pass.</p>
         <div class="stats">
           <div class="stat"><b>68.3%</b><span>One try (41 of 60)</span></div>
-          <div class="stat"><b>80.0%</b><span>Blind retries (48 of 60)</span></div>
-          <div class="stat"><b>93.3%</b><span>Retries with feedback (56 of 60)</span></div>
-          <div class="stat"><b>13 of 15</b><span>Gains reproduced by changing only the enum state type</span></div>
+          <div class="stat"><b>80.0%</b><span>Asked again (48 of 60)</span></div>
+          <div class="stat"><b>93.3%</b><span>Shown the errors (56 of 60)</span></div>
+          <div class="stat"><b>13 of 15</b><span>Extra passes from changing just one part of the code</span></div>
         </div>
-        <p class="section-note">A repeat with the same first tries gave 49 of 60 with blind retries and 55 of 60 with feedback. The gap fell from eight passes to six. Every extra pass came from the same group of compiler errors.</p>
-        <p class="section-note">All 14 first-try build failures had the same error. Icarus required an explicit cast for an enum assignment. Changing only the state type to logic let 13 pass. Prob155 still gave wrong outputs. Of the two designs that ran but gave wrong outputs on the first try, feedback fixed Prob143. Prob149 still failed.</p>
-        <p class="section-note">Without the 14 cast errors, the scores were 41 of 46 on one try and 42 of 46 both with and without feedback. Both comparisons gave the same scores on those 46 problems.</p>
-        <p class="section-note">A separate one-try prompt warned about enum casts and suggested plain logic and named constants. It passed 54 of 60 (90.0%), including all 14 original cast cases. This was one fresh sample per problem.</p>
-        <p class="section-note">Prob082, Prob141 and Prob156 reached the testbench time limit even with the official designs. The original scores counted them as passes because they had no mismatches before the cutoff. All three now count as timeouts.</p>
+        <p class="section-note">We repeated the comparison using the same first tries. Claude passed 49 of 60 with retries alone and 55 of 60 with feedback. So seeing the errors helped Claude pass six more tests than asking again, down from eight more the first time. Both times, feedback beat asking again only on designs that broke the same coding rule.</p>
+        <p class="section-note">The tester rejected 14 designs before they could run. Each circuit had to remember which step it was on. The tester rejected how Claude wrote that part. We changed only how the circuit stored its current step. In that separate check, 13 passed. The remaining design ran but gave wrong answers.</p>
+        <p class="section-note">On the other 46 problems, Claude passed 41 of 46 on its first try and 42 of 46 with either retry method. Both comparisons gave those same results. Two designs ran on the first try but gave wrong answers. Claude fixed the same one with or without error messages. The other still failed both times.</p>
+        <p class="section-note">In a separate test we warned Claude about that rule and suggested a way around the error. Claude passed 54 of 60 (90.0%) on the first try, including all 14 cases that originally broke the rule. We asked for just one new design per problem, so chance could have affected this result.</p>
+        <p class="section-note">Three tests took too long to finish, even when we ran the official answers through the tester. We originally counted them as passes because every answer matched before time ran out. All three still count toward the total, but none counts as a pass.</p>
       </div>
     </section>
 
     <section class="section wrap" aria-labelledby="all-title">
-        <h2 id="all-title" class="h2">All 60 problems, ranked by score.</h2>
-        <p class="lead">Each pin shows one problem in the first comparison. A bent red pin means the design did not pass.</p>
+        <h2 id="all-title" class="h2">All 60 problems in score order</h2>
+        <p class="lead">We ranked problems before asking Claude, using their descriptions and code. Each pin represents one test. Straight pins show passes. Bent red pins show failures.</p>
         <div class="pins"><p id="pins-one-label">First try</p><div id="pins-one" role="img" aria-labelledby="pins-one-label"></div></div>
-        <div class="pins"><p id="pins-blind-label">Blind retries</p><div id="pins-blind" role="img" aria-labelledby="pins-blind-label"></div></div>
-        <div class="pins"><p id="pins-feedback-label">With feedback</p><div id="pins-feedback" role="img" aria-labelledby="pins-feedback-label"></div></div>
+        <div class="pins"><p id="pins-blind-label">Asked again</p><div id="pins-blind" role="img" aria-labelledby="pins-blind-label"></div></div>
+        <div class="pins"><p id="pins-feedback-label">Shown the errors</p><div id="pins-feedback" role="img" aria-labelledby="pins-feedback-label"></div></div>
         <div class="result-table-wrap">
           <table class="result-table" aria-label="Result for each hard problem">
-            <thead><tr><th>Problem</th><th>Score</th><th>First try</th><th>Blind retries</th><th>With feedback</th></tr></thead>
+            <thead><tr><th>Test number</th><th>Ranking score</th><th>First try</th><th>Asked again</th><th>Shown the errors</th></tr></thead>
             <tbody id="results-body"><tr><td colspan="5">Loading the result for each problem</td></tr></tbody>
           </table>
         </div>
@@ -291,15 +291,15 @@ endmodule</pre>
     <section class="section wrap" id="how" aria-labelledby="how-title">
       <div class="split">
         <div>
-          <h2 id="how-title" class="h2">The AI suggests. The tester decides.</h2>
-          <p class="prose">The AI has one small job: write the design. Whether it works is decided by actually running it, not by reading the code and hoping.</p>
+          <h2 id="how-title" class="h2">How we tested each design</h2>
+          <p class="prose">Claude writes the design. The tester checks what the design actually does.</p>
         </div>
         <ol class="steps">
-          <li><div><b>Start from a public test set</b><p>Each problem has an English description of a circuit, an official answer, and an official test.</p></div></li>
+          <li><div><b>Start with public problems</b><p>Each problem has an English description of a circuit, an official answer, and an official test.</p></div></li>
           <li><div><b>The AI writes the code</b><p>Claude reads only the English description and writes one design.</p></div></li>
-          <li><div><b>The tester runs it</b><p>A pass needs zero mismatches and a completed test. A timeout takes priority even if the outputs matched so far.</p></div></li>
-          <li><div><b>Try twice more after a failure</b><p>One run repeats the original prompt. The other includes the last design and the errors. Both stop as soon as the design passes.</p></div></li>
-          <li><div><b>Compare the same problems</b><p>Blind retries show how many more designs can pass just by asking again.</p></div></li>
+          <li><div><b>The tester runs it</b><p>Every answer must match. Running out of time counts as a failure even if every answer so far was right.</p></div></li>
+          <li><div><b>Allow up to two more tries</b><p>One run repeats the original request. The other includes the last design and the errors. Both stop as soon as the design passes.</p></div></li>
+          <li><div><b>Compare the same problems</b><p>Asking again without showing the errors tells us how much the extra tries alone helped.</p></div></li>
         </ol>
       </div>
     </section>
@@ -307,8 +307,8 @@ endmodule</pre>
     <section class="section wrap" id="try" aria-labelledby="try-title">
       <div class="split">
         <div>
-          <h2 id="try-title" class="h2">Watch broken code become a pass.</h2>
-          <p class="prose">This is a real example from the 60-problem run (problem Prob151). The AI's first design did not build. It got the tester's error message, fixed the code, and its second design passed the official test.</p>
+          <h2 id="try-title" class="h2">See how Claude fixed a mistake.</h2>
+          <p class="prose">The tester rejected Claude’s first design for problem 151 in the collection. Claude read the error message and tried again. Its second design passed. This was one of the 60 problems we tested.</p>
         </div>
         <div class="card">
           <label class="label" for="demo-run">Recorded example</label>
@@ -322,30 +322,30 @@ endmodule</pre>
       <div class="replay-grid" aria-live="polite">
         <div class="replay-step">
           <h3 class="h3">1. The English description</h3>
-          <pre id="demo-spec">Loading the description</pre>
+          <pre id="demo-spec" class="source-text">Loading the description</pre>
         </div>
         <div class="replay-step">
           <h3 class="h3">2. The AI's first try</h3>
           <p id="first-status" class="replay-status">Loading the first result</p>
-          <pre id="first-candidate" class="code">Loading the first try</pre>
+          <pre id="first-candidate" class="code source-text">Loading the first try</pre>
         </div>
         <div class="replay-step">
           <h3 class="h3">3. The error message sent back</h3>
-          <pre id="demo-feedback" class="code">Loading the error message</pre>
+          <pre id="demo-feedback" class="code source-text">Loading the error message</pre>
         </div>
         <div class="replay-step">
           <h3 class="h3">4. The AI's second try</h3>
-          <p id="second-status" class="replay-status">Loading the second result</p>
-          <pre id="second-candidate" class="code">Loading the second try</pre>
+          <p id="second-status" class="replay-status source-text">Loading the second result</p>
+          <pre id="second-candidate" class="code source-text">Loading the second try</pre>
         </div>
       </div>
-      <p class="fine-print">Recorded with Claude Haiku 5.5 on 2026-10-12. This is the original Prob151 replay.</p>
+      <p class="fine-print">Recorded with Claude Haiku 5.5 on 2026-10-12. The table lists this example as Prob151.</p>
     </section>
 
     <section class="section band center" aria-labelledby="cta-title">
       <div class="wrap">
         <h2 id="cta-title" class="h2">Check the tester's results yourself.</h2>
-        <p class="prose">The GitHub project has the code that asks the AI, the tester setup, every saved AI answer, the full results file, the automated tests, and this website.</p>
+        <p class="prose">The project includes the code for asking Claude, the tester setup and this website. You can also check every saved answer, the full results and the automated tests.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="https://github.com/Jeneidi/siliconloop" target="_blank" rel="noopener">View on GitHub</a>
           <a class="btn btn-ghost" href="https://mjeneidi.com" target="_blank" rel="noopener">More projects</a>
@@ -363,6 +363,7 @@ endmodule</pre>
           <li><div><b>Dataset</b><p>NVlabs VerilogEval <code>dataset_spec-to-rtl</code> (MIT license): 156 problems with prompts, reference modules, and testbenches. 155 pass an Icarus 13.0 compatibility sweep. Prob099 is excluded: its testbench references Y2 and Y4, while its reference module exposes Y1 and Y3.</p></div></li>
           <li><div><b>Selection</b><p>The 60 highest scores among compatible problems. The ranking used only metadata before any model call. The score adds 100 &times; FSM indicator + 50 &times; sequential indicator + 10 &times; temporal/state keyword count + prompt lines + 0.5 &times; reference lines + 0.25 &times; testbench lines. Ties break on problem ID.</p></div></li>
           <li><div><b>Judge</b><p><code>iverilog -g2012</code> compiles the design, reference and testbench. A patch removes one forward reference from the debug dump list. <code>vvp</code> runs the test. Each process has a 10-second limit. A testbench <code>TIMEOUT</code> overrides <code>Mismatches: 0</code>.</p></div></li>
+          <li><div><b>What changed</b><p>All 14 initial compile errors were Icarus enum assignments requiring an explicit cast. Changing only the state type to logic reproduced 13 passes. Prob155 still gave wrong outputs. Both retry methods fixed Prob143 and neither fixed Prob149. Prob082, Prob141 and Prob156 hit the testbench limit even with the reference modules. A separate prompt warned about enum casts and suggested plain logic and named constants.</p></div></li>
           <li><div><b>Recorded attempts</b><p>The new trials used 156 calls in total. The <a href="data/comparison.json">corrected results and controls</a> include the reference checks and type changes. The <a href="data/results.json">original run</a> preserves the old timeout scoring.</p></div></li>
         </ol>
       </div>
@@ -388,7 +389,7 @@ endmodule</pre>
       const byId = (id) => document.getElementById(id);
       const selectedRun = byId("demo-run");
       const setText = (id, value) => { byId(id).textContent = value; };
-      const verdict = { pass: "Passed", wrong_output: "Wrong output", compile_error: "Did not build", timeout: "Timed out" };
+      const verdict = { pass: "Passed", wrong_output: "Wrong answer", compile_error: "Test could not start", timeout: "Timed out" };
       const plain = (status) => verdict[status] ?? status;
       const stamp = (status) => {
         const mark = document.createElement("span");
@@ -398,7 +399,7 @@ endmodule</pre>
       };
       const showStatus = (id, attempt) => {
         const output = document.createElement("span");
-        output.textContent = `Tester output: ${attempt.judge.output}`;
+        output.textContent = `Test result: ${attempt.judge.output}`;
         byId(id).replaceChildren(stamp(attempt.judge.status), output);
       };
       const renderReplay = (data) => {
@@ -431,7 +432,7 @@ endmodule</pre>
           });
           body.append(tr);
         }
-        for (const [key, label] of [["one", "First try"], ["blind", "Blind retries"], ["feedback", "With feedback"]]) {
+        for (const [key, label] of [["one", "First try"], ["blind", "Asked again"], ["feedback", "Shown the errors"]]) {
           const good = [...grouped.values()].filter((row) => row[key] === "pass").length;
           setText(`pins-${key}-label`, `${label}: ${good} of ${grouped.size} passed`);
           byId(`pins-${key}`).innerHTML = [...grouped.values()].map((row) => row[key] === "pass"
@@ -448,7 +449,7 @@ endmodule</pre>
         renderTable(data, comparison);
         const option = document.createElement("option");
         option.value = "replay";
-        option.textContent = `${data.replay.problem_id} | did not build, then passed`;
+        option.textContent = `Test ${data.replay.problem_id} | passed on the second try`;
         selectedRun.append(option);
         renderReplay(data);
       }).catch((error) => {
