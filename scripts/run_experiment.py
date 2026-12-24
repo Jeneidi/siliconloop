@@ -11,13 +11,15 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
+from threading import Lock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from siliconloop import as_dict, extract_top_module, judge, load_problems, pass_rate, patch_icarus13_testbench
+from siliconloop import as_dict, extract_top_module, judge, load_problems, pass_rate, patch_icarus13_testbench, simulator_tool
 
 
 SELECTION_RULE = (
@@ -85,7 +87,7 @@ def compatibility_check(problem) -> tuple[bool, str]:
         test_path.write_text(testbench)
         stub_path.write_text(stub)
         result = subprocess.run(
-            ["/opt/homebrew/bin/iverilog", "-g2012", "-o", str(output_path), str(stub_path), str(ref_path), str(test_path)],
+            [simulator_tool("iverilog"), "-g2012", "-o", str(output_path), str(stub_path), str(ref_path), str(test_path)],
             capture_output=True,
             text=True,
             timeout=10,
@@ -142,10 +144,12 @@ def select_hardest(problems: list, count: int) -> tuple[list, list[dict], list[d
 
 
 class ClaudeAdapter:
-    def __init__(self, model: str, cache_dir: Path, max_new_calls: int = 130):
+    def __init__(self, model: str, cache_dir: Path | None, max_new_calls: int = 130):
         self.model = model
         self.cache_dir = cache_dir
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        if cache_dir:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        self.lock = Lock()
         self.actual_calls = 0
         self.cached_calls = 0
         self.max_new_calls = max_new_calls
@@ -153,71 +157,153 @@ class ClaudeAdapter:
     def can_make_new_call(self) -> bool:
         return self.actual_calls < self.max_new_calls
 
-    def call(self, prompt: str) -> tuple[str, bool]:
-        key = hashlib.sha256((self.model + "\n" + prompt).encode()).hexdigest()
-        cache_path = self.cache_dir / f"{key}.json"
-        if cache_path.exists():
+    def call(self, prompt: str, sample: str = "") -> tuple[str, bool]:
+        request = f"{sample}\n{prompt}" if sample else prompt
+        key = hashlib.sha256(f"{self.model}\n{request}".encode()).hexdigest()
+        cache_path = self.cache_dir / f"{key}.json" if self.cache_dir else None
+        if cache_path and cache_path.exists():
             payload = json.loads(cache_path.read_text())
             self.cached_calls += 1
             return payload["result"], True
-        if not self.can_make_new_call():
-            raise RuntimeError("LLM call budget guard reached before the evaluation completed")
+        for attempt in range(3):
+            with self.lock:
+                if not self.can_make_new_call():
+                    raise RuntimeError("LLM call budget reached before the evaluation completed")
+                self.actual_calls += 1
+            try:
+                result = self._sample(prompt)
+                break
+            except (RuntimeError, subprocess.TimeoutExpired, json.JSONDecodeError, KeyError) as exc:
+                if attempt == 2:
+                    raise
+                print(f"Retrying CLI error: {exc}", file=sys.stderr, flush=True)
+                time.sleep(2 ** attempt)
+        if cache_path:
+            cache_path.write_text(json.dumps({"model": self.model, "result": result}, indent=2) + "\n")
+        return result, False
+
+    def _sample(self, prompt: str) -> str:
         completed = subprocess.run(
-            ["claude", "-p", "--model", self.model, "--output-format", "json", prompt],
+            ["claude", "-p", "--tools", "", "--no-session-persistence",
+             "--model", self.model, "--output-format", "json", prompt],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=120,
         )
-        self.actual_calls += 1
         if completed.returncode != 0:
-            raise RuntimeError(f"Claude CLI failed with exit {completed.returncode}: {completed.stderr[-1000:]}")
-        try:
-            payload = json.loads(completed.stdout)
-            result = payload["result"]
-        except (json.JSONDecodeError, KeyError) as exc:
-            raise RuntimeError(f"Claude CLI did not return the documented JSON result field: {exc}") from exc
-        cache_path.write_text(json.dumps({"model": self.model, "result": result}, indent=2) + "\n")
-        return result, False
+            raise RuntimeError(f"Claude CLI failed with exit {completed.returncode}: {completed.stderr[-500:]}")
+        payload = json.loads(completed.stdout)
+        result = payload["result"]
+        if payload.get("is_error") or not isinstance(result, str) or not result.strip():
+            raise RuntimeError(f"Claude CLI returned an error: {str(result)[:200]}")
+        return result
+
+
+def check(problem, candidate: str) -> dict:
+    return {"candidate": candidate, "judge": as_dict(judge(problem, candidate))}
 
 
 def initial_row(adapter: ClaudeAdapter, problem) -> dict:
     started = time.perf_counter()
     initial_text, initial_cached = adapter.call(prompt_for_initial(problem.prompt))
-    first_candidate = extract_top_module(initial_text)
-    first_judgement = judge(problem, first_candidate)
+    first = check(problem, extract_top_module(initial_text))
     return {
         "problem_id": problem.problem_id,
         "title": problem.title,
-        "one_shot_status": first_judgement.status,
-        "looped_status": first_judgement.status,
+        "one_shot_status": first["judge"]["status"],
+        "looped_status": first["judge"]["status"],
         "retry_count": 0,
         "fixed_by_retry": False,
         "elapsed_seconds": round(time.perf_counter() - started, 3),
         "initial_response_cached": initial_cached,
-        "attempts": [{"attempt": 0, "candidate": first_candidate, "judge": as_dict(first_judgement)}],
+        "attempts": [{"attempt": 0, **first}],
     }
+
+
+def retry(adapter, problem, first, retries, max_retries, feedback=True, repeat=0) -> bool:
+    """Append attempts up to the first pass. Return False if the budget ran out."""
+    previous = retries[-1] if retries else first
+    arm = "feedback" if feedback else "blind"
+    while previous["judge"]["status"] != "pass" and len(retries) < max_retries:
+        if not adapter.can_make_new_call():
+            return False
+        number = len(retries) + 1
+        if feedback:
+            prompt = prompt_for_retry(problem.prompt, previous["candidate"], previous["judge"]["output"], number)
+        else:
+            prompt = prompt_for_initial(problem.prompt)
+        text, _ = adapter.call(prompt, sample=f"{problem.problem_id}:{arm}:{repeat}:{number}")
+        previous = {"attempt": number, **check(problem, extract_top_module(text))}
+        retries.append(previous)
+    return True
 
 
 def apply_feedback_loop(adapter: ClaudeAdapter, problem_by_id: dict, rows: list[dict], max_retries: int) -> None:
     for row in rows:
-        if row["one_shot_status"] == "pass":
-            continue
-        problem = problem_by_id[row["problem_id"]]
-        current_candidate = row["attempts"][0]["candidate"]
-        final_judgement = row["attempts"][0]["judge"]
-        while final_judgement["status"] != "pass" and row["retry_count"] < max_retries:
-            if not adapter.can_make_new_call():
-                row["retry_budget_exhausted"] = True
-                break
-            retry_number = row["retry_count"] + 1
-            retry_text, _ = adapter.call(prompt_for_retry(problem.prompt, current_candidate, final_judgement["output"], retry_number))
-            current_candidate = extract_top_module(retry_text)
-            final_judgement = as_dict(judge(problem, current_candidate))
-            row["retry_count"] = retry_number
-            row["attempts"].append({"attempt": retry_number, "candidate": current_candidate, "judge": final_judgement})
-        row["looped_status"] = final_judgement["status"]
+        first, *retries = row["attempts"]
+        if not retry(adapter, problem_by_id[row["problem_id"]], first, retries, max_retries):
+            row["retry_budget_exhausted"] = True
+        row["attempts"] = [first, *retries]
+        row["retry_count"] = len(retries)
+        row["looped_status"] = row["attempts"][-1]["judge"]["status"]
         row["fixed_by_retry"] = row["one_shot_status"] != "pass" and row["looped_status"] == "pass"
+
+
+def cast_only(candidate: str) -> str:
+    """Keep the enum constants and width, relaxing only the type of the state variables."""
+    return re.sub(r"typedef enum (logic(?:\s*\[\d+:0\])?)\s*(\{[^}]+\}) state_t;",
+                  r"typedef enum \1 \2 constants_t;\n    typedef \1 state_t;", candidate, count=1)
+
+
+def rejudge(published: dict, problems: dict) -> list[dict]:
+    rows = []
+    for old in published["rows"]:
+        problem = problems[old["problem_id"]]
+        attempts = [{"attempt": i, **check(problem, a["candidate"])} for i, a in enumerate(old["attempts"])]
+        first = attempts[0]
+        row = {"problem_id": problem.problem_id, "initial": first, "feedback": [attempts[1:]], "blind": []}
+        if first["judge"]["status"] == "timeout":
+            source = problem.reference_path.read_text().replace("module RefModule", "module TopModule", 1)
+            row["reference"] = check(problem, source)
+        if "requires an explicit cast" in first["judge"]["output"]:
+            row["cast_only"] = check(problem, cast_only(first["candidate"]))
+        rows.append(row)
+    return rows
+
+
+CAST_WARNING = (
+    "Icarus Verilog may require explicit enum casts in conditional assignments. "
+    "Use logic and localparam constants instead of enum state variables.\n"
+)
+
+
+def compare(data: dict, problems: dict, output: Path) -> None:
+    # No disk cache for fresh samples. Resume only from recorded, judged attempts.
+    adapter = ClaudeAdapter(data["model"], None, 180)
+    adapter.actual_calls = data.get("new_calls", 0)
+    data["cast_warning"] = CAST_WARNING
+
+    def evaluate(row):
+        problem = problems[row["problem_id"]]
+        if arm == "warning":
+            if arm not in row:
+                response, _ = adapter.call(prompt_for_initial(problem.prompt) + CAST_WARNING)
+                row[arm] = check(problem, extract_top_module(response))
+            return
+        if len(row[arm]) <= repeat:
+            row[arm].append([])
+        if not retry(adapter, problem, row["initial"], row[arm][repeat], 2, arm == "feedback", repeat):
+            raise RuntimeError("Incomplete comparison: call budget exhausted")
+
+    for arm, repeat in [("blind", 0), ("feedback", 0), ("blind", 1), ("feedback", 1), ("warning", 0)]:
+        try:
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                list(pool.map(evaluate, data["rows"]))
+        finally:
+            data["new_calls"] = adapter.actual_calls
+            output.write_text(json.dumps(data, indent=2) + "\n")
+        print(f"{arm} repeat={repeat} calls={adapter.actual_calls}", flush=True)
 
 
 def main() -> None:
@@ -228,11 +314,25 @@ def main() -> None:
     parser.add_argument("--problems", type=int, default=60)
     parser.add_argument("--retries", type=int, default=2)
     parser.add_argument("--model", default="claude-haiku-5-5")
+    parser.add_argument("--compare", type=Path, help="Rejudge --output and write paired controls to a new file")
     args = parser.parse_args()
 
     problems = load_problems(args.data_dir)
     if not problems:
         raise SystemExit(f"No complete VerilogEval problems found in {args.data_dir}")
+    try:
+        for name in ("iverilog", "vvp"):
+            simulator_tool(name)
+    except FileNotFoundError as exc:
+        parser.error(str(exc))
+    if args.compare:
+        if args.compare.exists():
+            raise SystemExit("Choose a new comparison file to preserve recorded results.")
+        published = json.loads(args.output.read_text())
+        by_id = {p.problem_id: p for p in problems}
+        data = dict(model=published["model"], recorded_on=str(datetime.now().date()), rows=rejudge(published, by_id))
+        compare(data, by_id, args.compare)
+        return
     selected, selection, excluded = select_hardest(problems, args.problems)
     if len(selected) < args.problems:
         raise SystemExit(f"Only {len(selected)} compatible problems found, requested {args.problems}")

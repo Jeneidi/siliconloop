@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SiliconLoop | AI-written chip code, checked by a machine</title>
-  <meta name="description" content="An AI writes chip-design code and an automatic tester checks every output. With retries it solved 59 of 60 hard problems, up from 44 on the first try.">
+  <meta name="description" content="Claude passed 41 of 60 Verilog tests on one try, 48 with blind retries and 56 with feedback. One enum type change accounts for 13 of the 15 gains.">
   <meta name="theme-color" content="#FF7A1A">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23FF7A1A'/%3E%3Cpath d='M9 2v20M15 2v20M2 9h20M2 15h20' stroke='%23111' stroke-width='2'/%3E%3Crect x='5' y='5' width='14' height='14' fill='%23111'/%3E%3C/svg%3E">
@@ -96,7 +96,7 @@
         <span class="line"><span>AI writes</span> <span>chip code.</span></span>
         <span class="line"><span>A machine</span> <span>checks it.</span></span>
       </h1>
-      <p class="lead hero-sub">An AI (Claude) writes chip-design code (Verilog) and an automatic tester sends its mistakes back to fix: 59 of 60 hard problems solved, up from 44 on the first try.</p>
+      <p class="lead hero-sub">Claude passed 41 of 60 chip-design tests on its first try. It passed 48 with two chances to try again and 56 when it also saw the errors. One compiler rule explains most of the gain.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#try">Watch it fix a mistake</a>
         <a class="btn btn-ghost" href="#results">See the results</a>
@@ -250,33 +250,38 @@ endmodule</pre>
         <div>
           <h3 class="h3">A tester, not a guess, has the final say.</h3>
           <p class="prose">For each problem, the tester builds the AI's design, runs it, and compares every output with the official answer. The AI never sees that answer.</p>
-          <p class="prose">Each try gets one of four results: passed, wrong output, did not build, or too slow. The demo below replays the real run, so it needs no AI account. All the code and saved AI answers are on GitHub.</p>
+          <p class="prose">A design can pass, give a wrong output, fail to compile or time out. The demo replays a recorded run, so it needs no account.</p>
         </div>
       </div>
     </section>
 
     <section class="section band center" id="results" aria-labelledby="results-title">
       <div class="wrap">
-        <h2 id="results-title" class="h2">Second chances fixed 15 of 16 failures.</h2>
-        <p class="lead">The test: 60 of the hardest problems from NVIDIA's public chip-design test set (VerilogEval), with up to 2 extra tries each. The AI's first try is the number to beat. Higher is better.</p>
+        <h2 id="results-title" class="h2">Where did the 15 extra passes come from?</h2>
+        <p class="lead">Both methods started with the same 60 designs. A blind retry used the original description alone. A feedback retry also showed Claude its last design and the tester's output. Each problem got up to three tries, stopping at the first pass.</p>
         <div class="stats">
-          <div class="stat"><b>73.3%</b><span>Solved on the first try (44 of 60)</span></div>
-          <div class="stat"><b>98.3%</b><span>Solved with retries (59 of 60), up from 73.3%</span></div>
-          <div class="stat"><b>78</b><span>Times the AI was asked: 60 first tries plus 18 retries</span></div>
-          <div class="stat"><b>19 min</b><span>For the whole run (1,160 seconds)</span></div>
+          <div class="stat"><b>68.3%</b><span>One try (41 of 60)</span></div>
+          <div class="stat"><b>80.0%</b><span>Blind retries (48 of 60)</span></div>
+          <div class="stat"><b>93.3%</b><span>Retries with feedback (56 of 60)</span></div>
+          <div class="stat"><b>13 of 15</b><span>Gains reproduced by changing only the enum state type</span></div>
         </div>
-        <p class="section-note">The full public test set has 156 problems. 155 work with this tester. One (Prob099) was left out because its official test checks outputs its official answer does not have. One problem (Prob149) still gave a wrong output after two retries.</p>
+        <p class="section-note">A repeat with the same first tries gave 49 of 60 with blind retries and 55 of 60 with feedback. The gap fell from eight passes to six. Every extra pass came from the same group of compiler errors.</p>
+        <p class="section-note">All 14 first-try build failures had the same error. Icarus required an explicit cast for an enum assignment. Changing only the state type to logic let 13 pass. Prob155 still gave wrong outputs. Of the two designs that ran but gave wrong outputs on the first try, feedback fixed Prob143. Prob149 still failed.</p>
+        <p class="section-note">Without the 14 cast errors, the scores were 41 of 46 on one try and 42 of 46 both with and without feedback. Both comparisons gave the same scores on those 46 problems.</p>
+        <p class="section-note">A separate one-try prompt warned about enum casts and suggested plain logic and named constants. It passed 54 of 60 (90.0%), including all 14 original cast cases. This was one fresh sample per problem.</p>
+        <p class="section-note">Prob082, Prob141 and Prob156 reached the testbench time limit even with the official designs. The original scores counted them as passes because they had no mismatches before the cutoff. All three now count as timeouts.</p>
       </div>
     </section>
 
     <section class="section wrap" aria-labelledby="all-title">
-        <h2 id="all-title" class="h2">All 60 problems, hardest first.</h2>
-        <p class="lead">One pin for each problem. A bent red pin is a design that failed.</p>
+        <h2 id="all-title" class="h2">All 60 problems, ranked by score.</h2>
+        <p class="lead">Each pin shows one problem in the first comparison. A bent red pin means the design did not pass.</p>
         <div class="pins"><p id="pins-one-label">First try</p><div id="pins-one" role="img" aria-labelledby="pins-one-label"></div></div>
-        <div class="pins"><p id="pins-looped-label">With retries</p><div id="pins-looped" role="img" aria-labelledby="pins-looped-label"></div></div>
+        <div class="pins"><p id="pins-blind-label">Blind retries</p><div id="pins-blind" role="img" aria-labelledby="pins-blind-label"></div></div>
+        <div class="pins"><p id="pins-feedback-label">With feedback</p><div id="pins-feedback" role="img" aria-labelledby="pins-feedback-label"></div></div>
         <div class="result-table-wrap">
           <table class="result-table" aria-label="Result for each hard problem">
-            <thead><tr><th>Problem</th><th>Difficulty score (higher is harder)</th><th>First try</th><th>With retries</th><th>Retries used</th></tr></thead>
+            <thead><tr><th>Problem</th><th>Score</th><th>First try</th><th>Blind retries</th><th>With feedback</th></tr></thead>
             <tbody id="results-body"><tr><td colspan="5">Loading the result for each problem</td></tr></tbody>
           </table>
         </div>
@@ -292,9 +297,9 @@ endmodule</pre>
         <ol class="steps">
           <li><div><b>Start from a public test set</b><p>Each problem has an English description of a circuit, an official answer, and an official test.</p></div></li>
           <li><div><b>The AI writes the code</b><p>Claude reads only the English description and writes one design.</p></div></li>
-          <li><div><b>The tester runs it</b><p>The design is built and checked output by output. A run longer than 10 seconds counts as a fail.</p></div></li>
-          <li><div><b>Errors go back to the AI</b><p>If it fails, the AI gets the tester's error message and tries again, up to 2 more times.</p></div></li>
-          <li><div><b>Compare with the first try</b><p>The final score is set against the first-try score, so the gain from retrying is measured, not assumed.</p></div></li>
+          <li><div><b>The tester runs it</b><p>A pass needs zero mismatches and a completed test. A timeout takes priority even if the outputs matched so far.</p></div></li>
+          <li><div><b>Try twice more after a failure</b><p>One run repeats the original prompt. The other includes the last design and the errors. Both stop as soon as the design passes.</p></div></li>
+          <li><div><b>Compare the same problems</b><p>Blind retries show how many more designs can pass just by asking again.</p></div></li>
         </ol>
       </div>
     </section>
@@ -334,7 +339,7 @@ endmodule</pre>
           <pre id="second-candidate" class="code">Loading the second try</pre>
         </div>
       </div>
-      <p class="fine-print">Recorded with Claude Haiku 5.5 on 2026-10-12. This is a real result from the 60-problem run, not a staged example.</p>
+      <p class="fine-print">Recorded with Claude Haiku 5.5 on 2026-10-12. This is the original Prob151 replay.</p>
     </section>
 
     <section class="section band center" aria-labelledby="cta-title">
@@ -351,14 +356,14 @@ endmodule</pre>
       <div class="split">
         <div>
           <h2 id="technical-title" class="h2">Technical details</h2>
-          <p class="prose">Spec-to-RTL generation with Claude Haiku 5.5 (claude-haiku-5-5) via the Claude Code CLI, recorded 2026-10-12, judged by Icarus Verilog 13.0. One-shot is the baseline; the agentic loop feeds simulator output back for up to 2 retries.</p>
-          <p class="fine-print">Limitations: 60 selected problems, not full-dataset performance; one model and one recorded run. The site replays recorded evidence and does not compile visitor RTL. Test gate: <code>.venv/bin/python -m pytest -q</code>.</p>
+          <p class="prose">Claude Haiku 5.5 (claude-haiku-5-5) generated SystemVerilog through the Claude Code CLI. Icarus Verilog 13.0 rechecked all 78 candidates from 2026-10-12 before the new trials on 2026-12-24.</p>
+          <p class="fine-print">These scores cover one model and 60 selected problems. Both comparisons reuse the same first tries. This site replays saved results and does not compile visitor code.</p>
         </div>
         <ol class="steps">
           <li><div><b>Dataset</b><p>NVlabs VerilogEval <code>dataset_spec-to-rtl</code> (MIT license): 156 problems with prompts, reference modules, and testbenches. 155 pass an Icarus 13.0 compatibility sweep. Prob099 is excluded: its testbench references Y2 and Y4, while its reference module exposes Y1 and Y3.</p></div></li>
-          <li><div><b>Selection</b><p>The 60 hardest compatible problems, ranked before any model call by a metadata-only score: 100 &times; FSM indicator + 50 &times; sequential indicator + 10 &times; temporal/state keyword count + prompt lines + 0.5 &times; reference lines + 0.25 &times; testbench lines. Ties break on problem ID.</p></div></li>
-          <li><div><b>Judge</b><p><code>iverilog -g2012</code> compiles the candidate TopModule, reference, and untouched testbench in a temp folder; <code>vvp</code> runs it with a 10-second timeout. Pass only on <code>Mismatches: 0</code>. Statuses: pass, wrong_output, compile_error, timeout. The model never sees the reference module or testbench.</p></div></li>
-          <li><div><b>Results</b><p>One-shot 73.3% (44/60: 14 compile errors, 2 wrong outputs). Looped 98.3% (59/60); retries fixed 15. Prob149 stayed wrong_output after 2 retries. 78 LLM calls (60 one-shot + 18 retries), 0 cache hits, $0 direct API cost, 1,160 s total.</p></div></li>
+          <li><div><b>Selection</b><p>The 60 highest scores among compatible problems. The ranking used only metadata before any model call. The score adds 100 &times; FSM indicator + 50 &times; sequential indicator + 10 &times; temporal/state keyword count + prompt lines + 0.5 &times; reference lines + 0.25 &times; testbench lines. Ties break on problem ID.</p></div></li>
+          <li><div><b>Judge</b><p><code>iverilog -g2012</code> compiles the design, reference and testbench. A patch removes one forward reference from the debug dump list. <code>vvp</code> runs the test. Each process has a 10-second limit. A testbench <code>TIMEOUT</code> overrides <code>Mismatches: 0</code>.</p></div></li>
+          <li><div><b>Recorded attempts</b><p>The new trials used 156 calls in total. The <a href="data/comparison.json">corrected results and controls</a> include the reference checks and type changes. The <a href="data/results.json">original run</a> preserves the old timeout scoring.</p></div></li>
         </ol>
       </div>
     </section>
@@ -383,7 +388,7 @@ endmodule</pre>
       const byId = (id) => document.getElementById(id);
       const selectedRun = byId("demo-run");
       const setText = (id, value) => { byId(id).textContent = value; };
-      const verdict = { pass: "Passed", wrong_output: "Wrong output", compile_error: "Did not build", timeout: "Too slow" };
+      const verdict = { pass: "Passed", wrong_output: "Wrong output", compile_error: "Did not build", timeout: "Timed out" };
       const plain = (status) => verdict[status] ?? status;
       const stamp = (status) => {
         const mark = document.createElement("span");
@@ -406,25 +411,27 @@ endmodule</pre>
         setText("second-candidate", attempts[1].candidate);
         setText("replay-note", data.replay.replay_note);
       };
-      const renderTable = (data) => {
+      const renderTable = (data, comparison) => {
         const grouped = new Map();
-        for (const row of data.rows) {
+        for (const row of comparison.rows) {
           const score = data.selection.find((item) => item.problem_id === row.problem_id)?.score;
-          grouped.set(row.problem_id, { problem_id: row.problem_id, score, one: row.one_shot_status, looped: row.looped_status, retries: row.retry_count });
+          const finalStatus = (runs) => (runs[0].at(-1) ?? row.initial).judge.status;
+          grouped.set(row.problem_id, { problem_id: row.problem_id, score, one: row.initial.judge.status,
+            blind: finalStatus(row.blind), feedback: finalStatus(row.feedback) });
         }
         const body = byId("results-body");
         body.replaceChildren();
         for (const row of grouped.values()) {
           const tr = document.createElement("tr");
-          [row.problem_id, row.score, row.one, row.looped, row.retries].forEach((value, index) => {
+          [row.problem_id, row.score, row.one, row.blind, row.feedback].forEach((value, index) => {
             const cell = document.createElement("td");
-            const failed = (index === 2 || index === 3) && value !== "pass";
+            const failed = index >= 2 && value !== "pass";
             cell.append(failed ? stamp(value) : plain(value));
             tr.append(cell);
           });
           body.append(tr);
         }
-        for (const [key, label] of [["one", "First try"], ["looped", "With retries"]]) {
+        for (const [key, label] of [["one", "First try"], ["blind", "Blind retries"], ["feedback", "With feedback"]]) {
           const good = [...grouped.values()].filter((row) => row[key] === "pass").length;
           setText(`pins-${key}-label`, `${label}: ${good} of ${grouped.size} passed`);
           byId(`pins-${key}`).innerHTML = [...grouped.values()].map((row) => row[key] === "pass"
@@ -433,11 +440,12 @@ endmodule</pre>
         }
         byId("show-all").hidden = grouped.size <= 12;
       };
-      fetch("data/results.json").then((response) => {
+      const load = (path) => fetch(path).then((response) => {
         if (!response.ok) throw new Error(`Results request failed: ${response.status}`);
         return response.json();
-      }).then((data) => {
-        renderTable(data);
+      });
+      Promise.all([load("data/results.json"), load("data/comparison.json")]).then(([data, comparison]) => {
+        renderTable(data, comparison);
         const option = document.createElement("option");
         option.value = "replay";
         option.textContent = `${data.replay.problem_id} | did not build, then passed`;

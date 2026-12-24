@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
 import subprocess
 import tempfile
 from dataclasses import asdict, dataclass
@@ -54,7 +56,18 @@ def extract_top_module(model_text: str) -> str:
     return module.group(0).strip() if module else source
 
 
-def judge(problem: Problem, candidate: str, iverilog: str = "/opt/homebrew/bin/iverilog", timeout_seconds: int = 10) -> JudgeResult:
+def simulator_tool(name: str, override: str | None = None) -> str:
+    executable = override or os.getenv(name.upper(), name)
+    path = shutil.which(executable)
+    if not path:
+        raise FileNotFoundError(f"Install Icarus Verilog or set {name.upper()} to the path of {name}.")
+    return str(Path(path).absolute())
+
+
+def judge(problem: Problem, candidate: str, iverilog: str | None = None, timeout_seconds: int = 10,
+          vvp: str | None = None) -> JudgeResult:
+    iverilog = simulator_tool("iverilog", iverilog)
+    vvp = simulator_tool("vvp", vvp)
     with tempfile.TemporaryDirectory(prefix="siliconloop-") as scratch:
         scratch_path = Path(scratch)
         candidate_path = scratch_path / "candidate.sv"
@@ -75,14 +88,14 @@ def judge(problem: Problem, candidate: str, iverilog: str = "/opt/homebrew/bin/i
             return JudgeResult("compile_error", compile_output)
 
         try:
-            simulated = subprocess.run(["/opt/homebrew/bin/vvp", str(output_path)], capture_output=True, text=True, timeout=timeout_seconds)
+            simulated = subprocess.run([vvp, str(output_path)], cwd=scratch, capture_output=True, text=True, timeout=timeout_seconds)
         except subprocess.TimeoutExpired as exc:
             return JudgeResult("timeout", f"Simulation timed out after {timeout_seconds}s.\n{exc}")
         simulation_output = (simulated.stdout + simulated.stderr).strip()
-        if "Mismatches: 0" in simulation_output:
-            return JudgeResult("pass", simulation_output)
         if "TIMEOUT" in simulation_output:
             return JudgeResult("timeout", simulation_output)
+        if simulated.returncode == 0 and "Mismatches: 0" in simulation_output:
+            return JudgeResult("pass", simulation_output)
         return JudgeResult("wrong_output", simulation_output)
 
 

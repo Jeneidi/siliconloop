@@ -1,4 +1,7 @@
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from siliconloop import Problem, extract_top_module, judge, load_problems, patch_icarus13_testbench, pass_rate
 
@@ -48,3 +51,20 @@ def test_load_problems_and_rate():
     problems = load_problems(COMPAT)
     assert [problem.problem_id for problem in problems] == ["Prob001"]
     assert pass_rate([{"status": "pass"}, {"status": "wrong_output"}]) == 0.5
+
+
+def test_timeout_overrides_zero_mismatches(monkeypatch):
+    def run(*args, **kwargs):
+        return subprocess.CompletedProcess(args, 0, "TIMEOUT\nMismatches: 0 in 50 samples", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert judge(load_problems(COMPAT)[0], "").status == "timeout"
+
+
+def test_missing_simulator_tools(monkeypatch):
+    problem = load_problems(COMPAT)[0]
+    for name in ("VVP", "IVERILOG"):
+        with monkeypatch.context() as env:
+            env.setenv(name, "missing-binary")
+            with pytest.raises(FileNotFoundError, match=f"Icarus Verilog.*{name}"):
+                judge(problem, (COMPAT / "Prob001_zero.sv").read_text())
