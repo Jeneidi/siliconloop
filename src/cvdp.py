@@ -1,4 +1,4 @@
-"""Run NVIDIA CVDP tasks: one design file in, one cocotb verdict out."""
+"""Run NVIDIA CVDP tasks: design files in, one cocotb verdict out."""
 
 from __future__ import annotations
 
@@ -42,29 +42,90 @@ sys.exit(pytest.main(sys.argv[2:]))
 
 def design_of(task_id: str) -> str:
     """cvdp_copilot_barrel_shifter_0037 -> barrel_shifter. Tasks on one design are not independent."""
-    return re.sub(r"_\d+$", "", task_id.removeprefix("cvdp_copilot_"))
+    return re.sub(r"^cvdp_(?:copilot|agentic_heavy|agentic)_|_\d+$", "", task_id)
 
 
-def load_tasks(path: Path, ids: list[str]) -> list[dict]:
+HDL = (".v", ".sv", ".vh", ".svh", ".h", ".inc", ".hex", ".mem", ".dat")
+MARK = re.compile(r"^// FILE: *(\S+) *$", re.M)  # Starts each file when a design has more than one.
+
+
+def load_tasks(path: Path, ids: list[str], repos: Path | None = None) -> list[dict]:
     wanted = set(ids)
     with open(path) as lines:
-        found = {task["id"]: task for task in map(json.loads, lines) if task["id"] in wanted}
+        found = {task["id"]: _one_layout(task, repos) for task in map(json.loads, lines) if task["id"] in wanted}
     return [found[i] for i in ids]
 
 
-def target(task: dict) -> str:
-    """The file to write. A few tasks name several files: the first one then holds all the modules."""
-    return next(iter(task["output"]["context"]))
+def _one_layout(task: dict, repos: Path | None) -> dict:
+    """CVDP has three file layouts. Give the two agent layouts the shape of the first one."""
+    if "input" in task:
+        return task
+    write = {name: "" for name in task["patch"] if name.endswith(HDL)}
+    harness = {name: text or "" for name, text in task["harness"].items()}
+    sources = [f.removeprefix("/code/") for f in setting(harness, "VERILOG_SOURCES").split() if f.startswith("/code/")]
+    prompt, context, tree = task["prompt"], task["context"], None
+    if "commit" in context:  # The files of a real project at one commit.
+        tree = checkout(repos / f"{context['repo']}.bundle", context["commit"])
+        named = [n for n in re.findall(r"[\w./-]+\.\w+", prompt.replace("/code/", "")) if (tree / n).is_file()]
+        context = {name: (tree / name).read_text(errors="replace") for name in dict.fromkeys([*write, *sources, *named])
+                   if (tree / name).is_file()}
+    first = [name for name in dict.fromkeys([*write, *sources]) if name in context]
+    shown, room = [], 100_000  # Characters. The files to change always fit; the others while there is room.
+    for name in [*first, *(n for n in context if n not in first)]:
+        room -= len(context[name])
+        if name in write or room > 0:
+            shown.append(name)
+    return {"id": task["id"], "categories": task["categories"], "harness": {"files": harness}, "tree": tree,
+            "input": {"prompt": prompt, "context": context, "shown": shown}, "output": {"context": write}}
 
 
-def left_empty(task: dict) -> list[str]:
-    return list(task["output"]["context"])[1:]
+def checkout(bundle: Path, commit: str) -> Path:
+    """The circuit and text files of one commit, unpacked once next to the bundle."""
+    folder = bundle.with_suffix("") / commit
+    if not folder.exists():
+        git = ["git", "--git-dir", str(bundle.with_suffix(".git"))]
+        if not Path(git[2]).exists():
+            subprocess.run(["git", "clone", "-q", "--mirror", str(bundle), git[2]], check=True)
+        names = subprocess.run([*git, "ls-tree", "-r", "--name-only", "-z", commit], check=True, capture_output=True, text=True)
+        keep = [n for n in names.stdout.split("\0") if n.endswith((*HDL, ".md", ".txt"))]
+        half_done = folder.with_name(f"{commit}.part{os.getpid()}")
+        half_done.mkdir(parents=True)
+        for i in range(0, len(keep), 500):
+            packed = subprocess.run([*git, "archive", commit, "--", *keep[i:i + 500]], check=True, capture_output=True)
+            subprocess.run(["tar", "-x", "-C", str(half_done)], input=packed.stdout, check=True)
+        if (half_done / "external").is_dir():  # CVDP mounts this folder as /code, with the task's docs beside it.
+            inner = half_done / "external"
+            if (half_done / "docs").is_dir() and not (inner / "docs").exists():
+                (half_done / "docs").rename(inner / "docs")
+            inner.rename(folder)
+            shutil.rmtree(half_done)
+        else:
+            half_done.rename(folder)
+    return folder
+
+
+def setting(files: dict, name: str) -> str:
+    found = re.search(rf"^\s*{name}\s*=[ \t]*(.*)$", files.get("src/.env", ""), re.M)
+    return found[1].strip() if found else ""
+
+
+def targets(task: dict) -> list[str]:
+    return list(task["output"]["context"])
+
+
+def design_files(task: dict, design: str) -> dict[str, str]:
+    """A design is one file, or several that each start with a FILE line."""
+    names, parts = targets(task), MARK.split(design)
+    if len(parts) == 1:
+        return {names[0]: design, **{name: f"// Everything is in {names[0]}\n" for name in names[1:]}}
+    return {name.removeprefix("/code/"): text for name, text in zip(parts[1::2], parts[2::2]) if name.removeprefix("/code/") in names}
 
 
 def hide_half(task: dict) -> dict | None:
-    """Split a task's cocotb tests in two and delete every second one from the files the agent sees.
+    """The task with half of its checks deleted from what the agent sees and runs. Scoring still uses all of them.
 
-    None when the task has only one test. Scoring still runs the full set."""
+    Two or more cocotb tests: every second one goes. One test: everything after the first half of its checks goes.
+    None when there is nothing to split."""
     files, tests = dict(task["harness"]["files"]), []
     for name, text in files.items():
         if name.endswith(".py") and "cocotb.test" in text:
@@ -72,24 +133,45 @@ def hide_half(task: dict) -> dict | None:
                 if isinstance(node, ast.AsyncFunctionDef) and any(
                         ast.unparse(d).startswith("cocotb.test") for d in node.decorator_list):
                     tests.append((name, node))
-    if len(tests) < 2:
+    if len(tests) > 1:
+        cuts = [(name, node.decorator_list[0].lineno, node.end_lineno) for name, node in tests[1::2]]
+    elif tests:
+        name, node = tests[0]
+        checking = _functions_that_check(files)
+        marks = [i for i, step in enumerate(node.body) if _checks(step, checking)]
+        if len(marks) < 2:
+            return None
+        last = node.body[marks[(len(marks) - 1) // 2]]  # The last step that stays.
+        cuts = [(name, last.end_lineno + 1, node.end_lineno)]
+    else:
         return None
-    for name in {name for name, _ in tests}:
-        lines = files[name].splitlines()
-        for where, node in tests[1::2]:
-            if where == name:
-                for i in range(node.decorator_list[0].lineno - 1, node.end_lineno):
-                    lines[i] = None
-        files[name] = "\n".join(line for line in lines if line is not None) + "\n"
+    for name in {name for name, _, _ in cuts}:
+        gone = {i for where, start, end in cuts if where == name for i in range(start, end + 1)}
+        files[name] = "\n".join(line for i, line in enumerate(files[name].splitlines(), 1) if i not in gone) + "\n"
     return {**task, "harness": {"files": files}}
 
 
-def _sandbox(root: Path) -> list[str]:
+def _checks(step: ast.AST, checking: set[str]) -> bool:
+    return any(isinstance(n, (ast.Assert, ast.Raise)) or
+               isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) in checking for n in ast.walk(step))
+
+
+def _functions_that_check(files: dict) -> set[str]:
+    """Names of helpers in the test files that contain a check, directly or through another helper."""
+    helpers = [n for name, text in files.items() if name.endswith(".py") for n in ast.walk(ast.parse(text))
+               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and "cocotb.test" not in ast.unparse(n)[:200]]
+    found: set[str] = set()
+    while new := {h.name for h in helpers if h.name not in found and _checks(h, found)}:
+        found |= new
+    return found
+
+
+def _sandbox(root: Path, tree: Path | None) -> list[str]:
     """No network, no writes outside the scratch folder, no reads of the home folder. macOS only."""
     if sys.platform != "darwin":
         return []
     readable = " ".join(f'(subpath "{p}")' for p in {VENV, Path(sys.base_prefix), Path(sys.base_prefix).resolve(),
-                                                         Path(sys.executable).resolve().parents[1]})
+                                                         Path(sys.executable).resolve().parents[1]} | ({tree.resolve()} if tree else set()))
     profile = (f'(version 1)(allow default)(deny network*)(deny file-write*)'
                f'(allow file-write* (subpath "{root}") (literal "/dev/null") (literal "/dev/tty"))'
                f'(deny file-read* (subpath "/Users"))(allow file-read-metadata (subpath "/Users"))(allow file-read* {readable})')
@@ -98,7 +180,8 @@ def _sandbox(root: Path) -> list[str]:
 
 def run_limited(command: list[str], cwd: Path, env: dict, seconds: int) -> tuple[int | None, str]:
     """Limit CPU seconds, not wall time, so a busy machine cannot change a verdict. The group dies together."""
-    limited = ["/bin/sh", "-c", f'ulimit -t {seconds}; exec "$@"', "sh", *command]
+    # Only the soft limit: Linux answers the hard one with a plain kill, which looks like a crash.
+    limited = ["/bin/sh", "-c", f'ulimit -S -t {seconds}; exec "$@"', "sh", *command]
     with tempfile.TemporaryFile("w+", errors="replace") as log:
         process = subprocess.Popen(limited, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=log,
                                    stderr=subprocess.STDOUT, start_new_session=True)
@@ -130,19 +213,26 @@ def official_test(task: dict, design: str, seed: int, waves: bool = False, secon
 def _run_tests(task: dict, design: str, seed: int, waves: bool, seconds: int) -> dict:
     with SLOTS, tempfile.TemporaryDirectory(prefix="siliconloop-") as scratch:
         root = Path(scratch).resolve()
-        empty = {name: f"// Everything is in {target(task)}\n" for name in left_empty(task)}
-        files = {**task["input"]["context"], **empty, target(task): design}
+        written = design_files(task, design)
+        absent = {name: "// not written\n" for name in targets(task) if name not in task["input"]["context"]}
+        files = {**task["input"]["context"], **absent, **written}
         for name, text in files.items():
             path = root / "code" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
+        if tree := task.get("tree"):
+            for source in tree.rglob("*"):
+                link = root / "code" / source.relative_to(tree)
+                if source.is_file() and not link.exists():
+                    link.parent.mkdir(parents=True, exist_ok=True)
+                    link.symlink_to(source.resolve())
         relocate = lambda text: re.sub(r"(?<![\w.}/])/(code|src)(?=[/\s\"':]|$)", lambda m: f"{root}/{m[1]}", text)
         for name, text in task["harness"]["files"].items():
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(relocate(text))
         rundir = root / "code/rundir"
-        rundir.mkdir(parents=True)
+        rundir.mkdir(parents=True, exist_ok=True)
         env = {"PATH": f"{VENV}/bin:{Path(shutil.which('iverilog') or '/').parent}:/usr/bin:/bin", "HOME": str(root),
                "TMPDIR": str(root), "COCOTB_ANSI_OUTPUT": "0", "PYTHONDONTWRITEBYTECODE": "1",
                "COCOTB_RANDOM_SEED": str(seed), "RANDOM_SEED": str(seed)}
@@ -154,7 +244,7 @@ def _run_tests(task: dict, design: str, seed: int, waves: bool, seconds: int) ->
         command = re.search(r"command\s*:\s*(.+)", task["harness"]["files"]["docker-compose.yml"])[1]
         tests = re.findall(r"/src/\S+\.py", command) or ["/src/test_runner.py"]
         code, text = run_limited(
-            [*_sandbox(root), sys.executable, "-c", LAUNCH, str(seed),
+            [*_sandbox(root, task.get("tree")), sys.executable, "-c", LAUNCH, str(seed),
              "-p", "no:cacheprovider", "--tb=short", "-s", "-v", "-x", *[f"{root}{t}" for t in tests]], rundir, env, seconds)
         # The build log is a file; the test log is on stdout.
         logs = [p.read_text(errors="replace")[:20_000] for p in sorted(root.rglob("*.log"))]
@@ -168,7 +258,7 @@ def _run_tests(task: dict, design: str, seed: int, waves: bool, seconds: int) ->
         broken = re.search(r"^.*(?:error|sorry): .*$|syntax error|I give up", text, re.M)
     if code == 0:
         status = "pass"
-    elif code is None or re.search(r"SystemExit: -24|exit status -24|SIGXCPU", text):
+    elif code is None or re.search(r"SystemExit: -(?:24|9)\b|exit status -(?:24|9)\b|SIGXCPU", text):
         status = "timeout"
     else:
         status = "compile_error" if broken and not built else "wrong_output"

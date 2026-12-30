@@ -7,7 +7,7 @@ from collections import Counter
 
 from run_cvdp import DATA, ROOT, summary
 from agent import failed_check
-from cvdp import load_tasks, official_test, target
+from cvdp import load_tasks, official_test, targets
 
 ARMS = ("one", "blind", "tests_blind", "loop")
 
@@ -38,7 +38,7 @@ def main() -> None:
     data = {"summary": summary(rows),
             "rows": [{"id": r["id"].removeprefix("cvdp_copilot_"), "category": r["category"],
                       **{arm: r["arms"][arm]["passed"] for arm in ARMS}} for r in rows],
-            "replay": {"id": pick["id"], "file": target(task), "prompt": task["input"]["prompt"],
+            "replay": {"id": pick["id"], "file": targets(task)[0], "prompt": task["input"]["prompt"],
                        "evidence": failed_check(first) + "\n\n" + first["wave"], "first": attempts[0]["design"],
                        "second": attempts[1]["design"]}}
     (ROOT / "site/data/cvdp.json").write_text(json.dumps(data) + "\n")

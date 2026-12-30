@@ -3,6 +3,7 @@ import json
 
 import agent
 import cvdp
+import run_trust
 
 # A made-up task in the CVDP layout, so the tests need no download and no model.
 RUNNER = """
@@ -76,7 +77,8 @@ class Scripted:
 
     def ask(self, prompt, sample):
         self.prompts.append(prompt)
-        return {"text": f"Here it is.\n```systemverilog\n{self.designs.pop(0)}```", "cost": 0.01}
+        text = self.designs.pop(0)
+        return {"text": text if "```" in text else f"Here it is.\n```systemverilog\n{text}```", "cost": 0.01}
 
 
 def test_loop_repairs_from_evidence_and_stops():
@@ -94,11 +96,44 @@ def test_blind_retries_get_the_same_prompt_and_at_least_the_money():
     assert len(attempts) == 3 and len(set(model.prompts)) == 1
 
 
+STIMULUS = """```python
+import cocotb
+from cocotb.triggers import Timer
+
+@cocotb.test()
+async def test_corner(dut):
+    dut.a.value = 255
+    await Timer(5, unit="ns")
+    dut._log.info(f"PROBE corner cycle 1 inputs a=255 outputs y={dut.y.value}")
+```"""
+
+
+def test_second_opinion_finds_what_the_visible_tests_do_not_settle():
+    half = cvdp.hide_half(TASK)
+    doubted = agent.second_opinion(Scripted(GOOD, STIMULUS), half, SATURATES)
+    assert not doubted["trusted"] and "y=11111111" in doubted["differences"][0][0] and "y=00000000" in doubted["differences"][0][1]
+    settled = agent.second_opinion(Scripted(GOOD.replace("8'd1", "1'b1"), STIMULUS), half, GOOD)
+    assert settled["trusted"] and settled["printed"] == [1, 1]
+    silent = agent.second_opinion(Scripted(GOOD.replace("8'd1", "1'b1"), STIMULUS.replace("PROBE", "")), half, GOOD)
+    assert not silent["trusted"]
+
+
+def test_trust_numbers():
+    row = lambda design, right, trusted, score: {
+        "design": design, "right": right, "opinion": {"trusted": trusted}, "review": {"score": score}}
+    rows = [row("a", True, True, 90), row("b", True, True, 50), row("c", False, False, 90), row("d", False, False, 10)]
+    assert run_trust.shares(rows) == {"trusted": 1.0, "all": 0.5, "review": 0.5, "wrong_caught": 1.0}
+    rows[0]["review"]["score"] = 95
+    assert run_trust.shares(rows)["review"] == 0.5
+    assert run_trust.top([row("a", True, True, 70), row("b", False, True, 70)], 1) == 0.5  # Ties share.
+
+
 def test_split_keeps_every_design_on_one_side():
-    split = json.loads((cvdp.ROOT / "data/cvdp/split.json").read_text())
-    designs = {side: {cvdp.design_of(i) for i in ids} for side, ids in split.items()}
-    assert not designs["dev"] & designs["final"]
-    assert (len(split["dev"]), len(split["final"])) == (84, 178)
+    for name, sizes in (("split.json", (84, 178)), ("split_agent.json", (90, 84))):
+        split = json.loads((cvdp.ROOT / "data/cvdp" / name).read_text())
+        designs = {side: {cvdp.design_of(i) for i in ids} for side, ids in split.items()}
+        assert not designs["dev"] & designs["final"]
+        assert (len(split["dev"]), len(split["final"])) == sizes
 
 
 def test_published_numbers_match_the_saved_run():

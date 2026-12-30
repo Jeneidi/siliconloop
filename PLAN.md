@@ -81,3 +81,54 @@ ranges in the win rule are above zero. On the 46 tasks with half of the tests hi
 changed after this. Removing the waveform table on the development tasks changed nothing, so it is not a cause of the gain.
 Later code edits: a repeat of the same design on the same tests is run once, and a half-written waveform file no longer stops
 the script.
+
+# Second plan: which designs can be trusted? (written 2026-12-30, before the second final test)
+
+## What was wrong with the first result
+A reviewer hid half of the tests and gave the other half to the simplest rival (paste the tests, ask again). It passed about as
+many designs as the loop, 39 against 40 of 46. My README showed only a rival that saw no tests. So the loop is better at passing
+tests it can run. It is not better on tests nobody showed it. On 90 development tasks with half of the checks hidden I get
+the same: 70 for the loop, 70 for that rival.
+
+I read the 20 failures. Most are points that neither the description nor the visible tests settle: which cycle a value
+appears in, what a reset clears, a name of an inner signal. A repair loop has nothing to repair there, because every visible test
+passes. What a user needs is to know which designs these are.
+
+## Method, frozen
+After the loop has a design that passes the visible tests:
+1. Write a second design apart from the first one, with the visible tests in the prompt from the start.
+2. Ask for new stimulus that drives what the tests do not reach. It has no expected values, it only prints outputs.
+3. Run both designs on it. If they print the same lines, the design is marked trusted. If they differ, or the stimulus does
+   not run, it is marked doubtful, and the user gets the lines that differ.
+
+Tried first on the development tasks: letting the model choose the better of the two designs. On the hard tasks it helped a
+little and cost three times as much, so it is not used.
+
+Development result: 84 of the 90 tasks were done when I wrote this. 44 designs trusted, 41 of them right (93%). All 84: 64 right (76%).
+It marked 17 of the 20 wrong designs, and also 23 of the 64 right ones.
+
+## New final test
+CVDP v1.1.0 has two more public files that I had not used: tasks for agents (92) and tasks inside real open source projects
+(75). Without those that need Verilator or Yosys, and split by design with a hash, 105 are final. A design close to a development
+design (same name, or 30% of its five-word sequences) goes to development. In 84 of the 105 half of the checks can be hidden:
+**84 tasks, 58 designs** (`data/cvdp/split_agent.json`). A script has counted them and nothing else. No task was read or run.
+
+Hiding: with two or more cocotb tests every second one is deleted. With one test, everything after the first half of
+its checks is deleted. "Right" means the full test suite passes with random seeds 101 and 102.
+
+## Rivals, on the same designs
+- `all`: trust every design that passes the visible tests. This is what SiliconLoop told its user until now.
+- `review`: the same model at medium effort gets the description, the visible tests and the design, checks every requirement and gives a
+  probability. I trust as many designs as my method does, highest first. Tried on 12 development tasks to see that it works.
+- Also shown: designs that passed on the first try, and the pass count of the loop against asking again with the tests.
+
+## Measure
+Primary: share of trusted designs that are right. A win: the 95% range of the gain is above zero against `all` and against `review`.
+10,000 draws of whole designs. Also reported: how many wrong designs are caught, and how many right ones are doubted.
+
+## Money
+List-price cap for this round $15, with about $9.4 used on development. The second final run stops at $4.20.
+
+## Two rivals added to the first final test
+They are made stronger, the loop is not touched: the best simple rival may use the loop's five calls and is told the name of the top module,
+and the same rival also runs on the 46 tasks with hidden tests.
