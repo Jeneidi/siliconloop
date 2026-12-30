@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SiliconLoop | AI-written chip code, checked by a machine</title>
-  <meta name="description" content="Claude passed 41 of 60 chip design tests on its first try, 48 with retries alone and 56 with error messages. One change accounted for 13 of the 15 gains.">
+  <meta name="description" content="SiliconLoop writes chip code, runs the tests and repairs what fails. On 178 NVIDIA tasks it passed 175. One try passed 98.">
   <meta name="theme-color" content="#FF7A1A">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23FF7A1A'/%3E%3Cpath d='M9 2v20M15 2v20M2 9h20M2 15h20' stroke='%23111' stroke-width='2'/%3E%3Crect x='5' y='5' width='14' height='14' fill='%23111'/%3E%3C/svg%3E">
@@ -19,7 +19,7 @@
     .pins { margin-top: 2.5rem; }
     .pins + .pins { margin-top: 1.75rem; }
     .pins p { font-weight: 650; }
-    .pins div { display: grid; grid-template-columns: repeat(60, 1fr); margin-top: 0.6rem; border-top: 14px solid var(--ink); }
+    .pins div { display: grid; grid-template-columns: repeat(60, 1fr); row-gap: 0.5rem; margin-top: 0.6rem; border-top: 14px solid var(--ink); }
     .pins svg { width: 100%; }
     .pins path { fill: none; stroke: var(--ink); stroke-width: 9; }
     .pins .bent { stroke: var(--red); }
@@ -36,13 +36,13 @@
     .replay-status .stamp { font-size: 2.25rem; }
     .replay-status span + span { display: block; margin-top: 0.75rem; font-family: var(--font-mono); font-size: 0.875rem; }
     .replay-status, .stat b { overflow-wrap: anywhere; }
-    #demo-feedback { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #demo-feedback { white-space: pre; max-height: 36rem; overflow: auto; }
     #demo-spec { margin-top: 1rem; font-family: var(--font-sans); line-height: 1.5; white-space: pre-wrap; }
     .fine-print, .section-note { max-width: 46rem; margin-top: 1.5rem; }
     .fine-print { color: var(--grey); font-size: 0.9375rem; }
     @media (max-width: 639px) {
       .result-table :is(th, td) { padding-right: 0.6rem; font-size: 0.9375rem; }
-      .pins div { grid-template-columns: repeat(30, 1fr); row-gap: 0.5rem; }
+      .pins div { grid-template-columns: repeat(30, 1fr); }
     }
     @media (min-width: 900px) { .replay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   </style>
@@ -96,7 +96,7 @@
         <span class="line"><span>AI designs</span> <span>a circuit.</span></span>
         <span class="line"><span>We test</span> <span>its answers.</span></span>
       </h1>
-      <p class="lead hero-sub">SiliconLoop runs automatic tests so chip designers can spot mistakes before they make a chip. Claude passed 41 of 60 tests on its first try. With up to two more tries, it passed 48 without seeing its mistakes and 56 with error messages. In a separate check, fixing just one coding error reproduced 13 of the 15 extra passes over the first try.</p>
+      <p class="lead hero-sub">SiliconLoop writes a circuit from a description, runs your tests, and repairs what fails. On 178 NVIDIA chip design tasks it passed 175. One try passed 98. For the same money, giving Claude the tests and asking again passed 154.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#try">Watch it fix a mistake</a>
         <a class="btn btn-ghost" href="#results">See the results</a>
@@ -230,7 +230,7 @@
         <div>
           <h2 id="overview-title" class="h2">Code that looks right can still be wrong.</h2>
           <p class="prose">Every computer chip is designed in code before it is made. A bug found after the chips are made can cost millions. In 1994, a math bug in Intel's Pentium chip cost the company $475 million in replacements.</p>
-          <p class="prose">Claude writes code from a description of what a chip should do. SiliconLoop runs the design and checks every answer against the official one. The design must finish the test and get every answer right.</p>
+          <p class="prose">Claude writes code from a description of what a circuit should do. SiliconLoop runs the tests on it. When a test fails, Claude gets the tests and what happened around the failed check, and tries again.</p>
         </div>
         <div>
           <pre class="code source-text" aria-label="A small piece of chip-design code">module TopModule(output zero);
@@ -245,61 +245,59 @@ endmodule</pre>
           <li>AI writes a design<small>Claude</small></li>
           <li>Instructions for the circuit</li>
           <li>A program checks each answer</li>
-          <li>Pass, or error sent back to the AI</li>
+          <li>Pass, or the evidence goes back to the AI</li>
         </ol>
         <div>
           <h3 class="h3">What counts as a pass?</h3>
-          <p class="prose">The tester runs each design on a computer before anyone makes a chip. Claude never sees the official answer.</p>
-          <p class="prose">A design can pass, give a wrong answer, fail to start or run out of time. The demo replays a recorded run, so it needs no account.</p>
+          <p class="prose">NVIDIA wrote the tests. A design passes only if the whole test set passes twice, each time with random inputs that no method has seen before.</p>
+          <p class="prose">Every task counts, also the ones that nothing solved. The example below replays a recorded run, so it needs no account.</p>
         </div>
       </div>
     </section>
 
     <section class="section band center" id="results" aria-labelledby="results-title">
       <div class="wrap">
-        <h2 id="results-title" class="h2">Where did the 15 extra passes come from?</h2>
-        <p class="lead">Both methods started with the same 60 designs. In one test, we just repeated the original request. In the other, we also showed Claude its last design and the tester’s messages. Each problem got up to three tries, stopping at the first pass.</p>
+        <h2 id="results-title" class="h2">Repairing from evidence beat asking again.</h2>
+        <p class="lead">All methods used the same model on the same 178 tasks. Asking again could spend at least as much on each task as SiliconLoop did.</p>
         <div class="stats">
-          <div class="stat"><b>68.3%</b><span>One try (41 of 60)</span></div>
-          <div class="stat"><b>80.0%</b><span>Asked again (48 of 60)</span></div>
-          <div class="stat"><b>93.3%</b><span>Shown the errors (56 of 60)</span></div>
-          <div class="stat"><b>13 of 15</b><span>Extra passes from changing just one part of the code</span></div>
+          <div class="stat"><b>55.1%</b><span>One try (98 of 178)</span></div>
+          <div class="stat"><b>65.7%</b><span>Asked again (117)</span></div>
+          <div class="stat"><b>86.5%</b><span>Given the tests, asked again (154)</span></div>
+          <div class="stat"><b>98.3%</b><span>SiliconLoop (175)</span></div>
         </div>
-        <p class="section-note">We repeated the comparison using the same first tries. Claude passed 49 of 60 with retries alone and 55 of 60 with feedback. So seeing the errors helped Claude pass six more tests than asking again, down from eight more the first time. Both times, feedback beat asking again only on designs that broke the same coding rule.</p>
-        <p class="section-note">The tester rejected 14 designs before they could run. Each circuit had to remember which step it was on. The tester rejected how Claude wrote that part. We changed only how the circuit stored its current step. In that separate check, 13 passed. The remaining design ran but gave wrong answers.</p>
-        <p class="section-note">On the other 46 problems, Claude passed 41 of 46 on its first try and 42 of 46 with either retry method. Both comparisons gave those same results. Two designs ran on the first try but gave wrong answers. Claude fixed the same one with or without error messages. The other still failed both times.</p>
-        <p class="section-note">In a separate test we warned Claude about that rule and suggested a way around the error. Claude passed 54 of 60 (90.0%) on the first try, including all 14 cases that originally broke the rule. We asked for just one new design per problem, so chance could have affected this result.</p>
-        <p class="section-note">Three tests took too long to finish, even when we ran the official answers through the tester. We originally counted them as passes because every answer matched before time ran out. All three still count toward the total, but none counts as a pass.</p>
+        <p class="section-note">SiliconLoop passed 21 tasks that the best simple method failed, and lost none to it. That is 12 points more, with a 95% range of 7 to 18.</p>
+        <p class="section-note">Does it only learn the tests? On the 46 tasks with several tests, we hid every second test from it. It still passed the full set on 40 of 46. Asking again passed 29 and one try passed 22.</p>
+        <p class="section-note">Of the 80 first tries that failed, 14 failed because the tests use a name that the description never gives. Without those 14 tasks the scores are 162 of 164 for SiliconLoop and 146 of 164 for the best simple method.</p>
       </div>
     </section>
 
     <section class="section wrap" aria-labelledby="all-title">
-        <h2 id="all-title" class="h2">All 60 problems in score order</h2>
-        <p class="lead">We ranked problems before asking Claude, using their descriptions and code. Each pin represents one test. Straight pins show passes. Bent red pins show failures.</p>
-        <div class="pins"><p id="pins-one-label">First try</p><div id="pins-one" role="img" aria-labelledby="pins-one-label"></div></div>
-        <div class="pins"><p id="pins-blind-label">Asked again</p><div id="pins-blind" role="img" aria-labelledby="pins-blind-label"></div></div>
-        <div class="pins"><p id="pins-feedback-label">Shown the errors</p><div id="pins-feedback" role="img" aria-labelledby="pins-feedback-label"></div></div>
-        <div class="result-table-wrap">
-          <table class="result-table" aria-label="Result for each hard problem">
-            <thead><tr><th>Test number</th><th>Ranking score</th><th>First try</th><th>Asked again</th><th>Shown the errors</th></tr></thead>
-            <tbody id="results-body"><tr><td colspan="5">Loading the result for each problem</td></tr></tbody>
+        <h2 id="all-title" class="h2">All 178 tasks</h2>
+        <p class="lead">Each pin is one task. Straight pins passed. Bent red pins failed.</p>
+        <div class="pins"><p id="pins-one-label">One try</p><div id="pins-one" role="img" aria-labelledby="pins-one-label"></div></div>
+        <div class="pins"><p id="pins-tests_blind-label">Given the tests, asked again</p><div id="pins-tests_blind" role="img" aria-labelledby="pins-tests_blind-label"></div></div>
+        <div class="pins"><p id="pins-loop-label">SiliconLoop</p><div id="pins-loop" role="img" aria-labelledby="pins-loop-label"></div></div>
+        <div class="result-table-wrap" tabindex="0" role="region" aria-label="Table of results">
+          <table class="result-table" aria-label="Result for each task">
+            <thead><tr><th>Task</th><th>Kind</th><th>One try</th><th>Given the tests, asked again</th><th>SiliconLoop</th></tr></thead>
+            <tbody id="results-body"><tr><td colspan="5">Loading the result for each task</td></tr></tbody>
           </table>
         </div>
-        <button id="show-all" class="btn btn-ghost show-all" type="button" aria-expanded="false" hidden>Show all 60 problems</button>
+        <button id="show-all" class="btn btn-ghost show-all" type="button" aria-expanded="false" hidden>Show all 178 tasks</button>
     </section>
 
     <section class="section wrap" id="how" aria-labelledby="how-title">
       <div class="split">
         <div>
-          <h2 id="how-title" class="h2">How we tested each design</h2>
-          <p class="prose">Claude writes the design. The tester checks what the design actually does.</p>
+          <h2 id="how-title" class="h2">How the loop works</h2>
+          <p class="prose">It spends little on easy tasks and saves the detail for designs that fail.</p>
         </div>
         <ol class="steps">
-          <li><div><b>Start with public problems</b><p>Each problem has an English description of a circuit, an official answer, and an official test.</p></div></li>
-          <li><div><b>The AI writes the code</b><p>Claude reads only the English description and writes one design.</p></div></li>
-          <li><div><b>The tester runs it</b><p>Every answer must match. Running out of time counts as a failure even if every answer so far was right.</p></div></li>
-          <li><div><b>Allow up to two more tries</b><p>One run repeats the original request. The other includes the last design and the errors. Both stop as soon as the design passes.</p></div></li>
-          <li><div><b>Compare the same problems</b><p>Asking again without showing the errors tells us how much the extra tries alone helped.</p></div></li>
+          <li><div><b>Write from the description</b><p>The first try does not see the tests. This solved 98 of 178 tasks for less than half a cent each.</p></div></li>
+          <li><div><b>Run the tests</b><p>The design runs in a simulator, with two sets of random inputs. If all tests pass, it stops here.</p></div></li>
+          <li><div><b>Collect the evidence</b><p>It finds the first failed check and reads the recorded signals. It keeps the last 24 changes before the failure.</p></div></li>
+          <li><div><b>Repair</b><p>Claude gets the design, the tests, the failed check and the signal table.</p></div></li>
+          <li><div><b>Start over when stuck</b><p>If the same check fails again, it drops the design and starts fresh. It stops after five tries.</p></div></li>
         </ol>
       </div>
     </section>
@@ -308,44 +306,36 @@ endmodule</pre>
       <div class="split">
         <div>
           <h2 id="try-title" class="h2">See how Claude fixed a mistake.</h2>
-          <p class="prose">The tester rejected Claude’s first design for problem 151 in the collection. Claude read the error message and tried again. Its second design passed. This was one of the 60 problems we tested.</p>
-        </div>
-        <div class="card">
-          <label class="label" for="demo-run">Recorded example</label>
-          <div class="replay-controls">
-            <select id="demo-run" class="control" aria-label="Choose a recorded example"></select>
-            <button id="replay-button" class="btn btn-primary" type="button">Show how it fixed the error</button>
-          </div>
-          <p id="replay-note" class="hint">No account needed. This replays a real recorded run, step by step.</p>
+          <p class="prose">This is the shortest repair of a wrong value in the final run. The first design ran but failed a check. Claude fixed it on the next try.</p>
+          <p id="replay-note" class="hint">Task manchester_enc_0005, recorded on 30 December 2026.</p>
         </div>
       </div>
       <div class="replay-grid" aria-live="polite">
         <div class="replay-step">
           <h3 class="h3">1. The English description</h3>
-          <pre id="demo-spec" class="source-text">Loading the description</pre>
+          <pre id="demo-spec" tabindex="0" role="region" aria-label="Description" class="source-text">Loading the description</pre>
         </div>
         <div class="replay-step">
           <h3 class="h3">2. The AI's first try</h3>
           <p id="first-status" class="replay-status">Loading the first result</p>
-          <pre id="first-candidate" class="code source-text">Loading the first try</pre>
+          <pre id="first-candidate" tabindex="0" role="region" aria-label="First design" class="code source-text">Loading the first try</pre>
         </div>
         <div class="replay-step">
-          <h3 class="h3">3. The error message sent back</h3>
-          <pre id="demo-feedback" class="code source-text">Loading the error message</pre>
+          <h3 class="h3">3. Part of the evidence sent back</h3>
+          <pre id="demo-feedback" tabindex="0" role="region" aria-label="Evidence" class="code source-text">Loading the evidence</pre>
         </div>
         <div class="replay-step">
           <h3 class="h3">4. The AI's second try</h3>
           <p id="second-status" class="replay-status source-text">Loading the second result</p>
-          <pre id="second-candidate" class="code source-text">Loading the second try</pre>
+          <pre id="second-candidate" tabindex="0" role="region" aria-label="Second design" class="code source-text">Loading the second try</pre>
         </div>
       </div>
-      <p class="fine-print">Recorded with Claude Haiku 5.5 on 2026-10-12. The table lists this example as Prob151.</p>
     </section>
 
     <section class="section band center" aria-labelledby="cta-title">
       <div class="wrap">
         <h2 id="cta-title" class="h2">Check the tester's results yourself.</h2>
-        <p class="prose">The project includes the code for asking Claude, the tester setup and this website. You can also check every saved answer, the full results and the automated tests.</p>
+        <p class="prose">The project includes the code for asking Claude, the tester setup and this website. You can also check every saved design, the full results and the automated tests.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="https://github.com/Jeneidi/siliconloop" target="_blank" rel="noopener">View on GitHub</a>
           <a class="btn btn-ghost" href="https://mjeneidi.com" target="_blank" rel="noopener">More projects</a>
@@ -356,15 +346,17 @@ endmodule</pre>
       <div class="split">
         <div>
           <h2 id="technical-title" class="h2">Technical details</h2>
-          <p class="prose">Claude Haiku 5.5 (claude-haiku-5-5) generated SystemVerilog through the Claude Code CLI. Icarus Verilog 13.0 rechecked all 78 candidates from 2026-10-12 before the new trials on 2026-12-24.</p>
-          <p class="fine-print">These scores cover one model and 60 selected problems. Both comparisons reuse the same first tries. This site replays saved results and does not compile visitor code.</p>
+          <p class="prose">Claude Haiku 5.5 (claude-haiku-5-5, low effort) wrote all designs through the Claude Code CLI. Icarus Verilog 13.0 and cocotb 2.0.1 ran them.</p>
+          <p class="fine-print">One model, one run per task. The tasks are public, so the model may have seen some of them in training. Passing tests is not proof that a circuit is right for every input.</p>
         </div>
         <ol class="steps">
-          <li><div><b>Dataset</b><p>NVlabs VerilogEval <code>dataset_spec-to-rtl</code> (MIT license): 156 problems with prompts, reference modules, and testbenches. 155 pass an Icarus 13.0 compatibility sweep. Prob099 is excluded: its testbench references Y2 and Y4, while its reference module exposes Y1 and Y3.</p></div></li>
-          <li><div><b>Selection</b><p>The 60 highest scores among compatible problems. The ranking used only metadata before any model call. The score adds 100 &times; FSM indicator + 50 &times; sequential indicator + 10 &times; temporal/state keyword count + prompt lines + 0.5 &times; reference lines + 0.25 &times; testbench lines. Ties break on problem ID.</p></div></li>
-          <li><div><b>Judge</b><p><code>iverilog -g2012</code> compiles the design, reference and testbench. A patch removes one forward reference from the debug dump list. <code>vvp</code> runs the test. Each process has a 10-second limit. A testbench <code>TIMEOUT</code> overrides <code>Mismatches: 0</code>.</p></div></li>
-          <li><div><b>What changed</b><p>All 14 initial compile errors were Icarus enum assignments requiring an explicit cast. Changing only the state type to logic reproduced 13 passes. Prob155 still gave wrong outputs. Both retry methods fixed Prob143 and neither fixed Prob149. Prob082, Prob141 and Prob156 hit the testbench limit even with the reference modules. A separate prompt warned about enum casts and suggested plain logic and named constants.</p></div></li>
-          <li><div><b>Recorded attempts</b><p>The new trials used 156 calls in total. The <a href="data/comparison.json">corrected results and controls</a> include the reference checks and type changes. The <a href="data/results.json">original run</a> preserves the old timeout scoring.</p></div></li>
+          <li><div><b>Dataset</b><p>NVIDIA CVDP v1.1.0, public code generation file. 262 of its 302 tasks need only Icarus Verilog. 84 tasks were used to build the method. The other 178, on 120 other designs, were not read or run until the method was fixed.</p></div></li>
+          <li><div><b>Ranges</b><p>SiliconLoop passed 98.3%. That is 43 points above one try (36 to 51), 33 above asking again (25 to 41), 22 above our October version (15 to 29), and 12 above asking again with the tests (7 to 18). These are 95% ranges from 10,000 draws of whole designs, because tasks on one design are related.</p></div></li>
+          <li><div><b>Cost</b><p>At list price: $2.04 for SiliconLoop on all 178 tasks, $2.09 for asking again with the tests, $1.89 for asking again without them and $0.60 for one try. A method stops spending when a task passes.</p></div></li>
+          <li><div><b>Hidden tests</b><p>With every second test hidden, 20 of the 46 designs needed a repair. 18 of those 20 then passed the full set. With all tests shown, the loop passed all 46.</p></div></li>
+          <li><div><b>Parts removed</b><p>On the 84 development tasks the full loop passed 82. Without the test files in the repair it passed 70, and without the log and the signal table 76. Without only the signal table it still passed 82, so that table did not help here.</p></div></li>
+          <li><div><b>Earlier test</b><p>On 60 VerilogEval problems, the first version passed 56, asking again 48 and one try 41. One coding rule explained 13 of the 15 extra passes. <a href="data/comparison.json">Those results</a> are still here.</p></div></li>
+          <li><div><b>Recorded results</b><p><a href="data/cvdp.json">Results for each task</a>. The GitHub project also has every design that was written.</p></div></li>
         </ol>
       </div>
     </section>
@@ -387,80 +379,62 @@ endmodule</pre>
   <script>
     (() => {
       const byId = (id) => document.getElementById(id);
-      const selectedRun = byId("demo-run");
       const setText = (id, value) => { byId(id).textContent = value; };
-      const verdict = { pass: "Passed", wrong_output: "Wrong answer", compile_error: "Test could not start", timeout: "Timed out" };
-      const plain = (status) => verdict[status] ?? status;
-      const stamp = (status) => {
+      const stamp = (passed) => {
         const mark = document.createElement("span");
-        mark.className = status === "pass" ? "stamp" : "stamp bad";
-        mark.textContent = plain(status);
+        mark.className = passed ? "stamp" : "stamp bad";
+        mark.textContent = passed ? "Passed" : "Failed";
         return mark;
       };
-      const showStatus = (id, attempt) => {
-        const output = document.createElement("span");
-        output.textContent = `Test result: ${attempt.judge.output}`;
-        byId(id).replaceChildren(stamp(attempt.judge.status), output);
+      const kinds = { cid002: "Complete a design", cid003: "Write from a description", cid004: "Change a design", cid016: "Fix a bug" };
+      const renderReplay = (replay) => {
+        setText("demo-spec", replay.prompt.trim());
+        byId("first-status").replaceChildren(stamp(false));
+        setText("first-candidate", replay.first);
+        setText("demo-feedback", replay.evidence);
+        byId("second-status").replaceChildren(stamp(true));
+        setText("second-candidate", replay.second);
       };
-      const renderReplay = (data) => {
-        const attempts = data.replay.attempts;
-        setText("demo-spec", data.replay.prompt.trim().replace(/(\S)\n(?=[a-z])/g, "$1 "));
-        byId("first-status").replaceChildren(stamp(attempts[0].judge.status)); // its output is step 3
-        setText("first-candidate", attempts[0].candidate);
-        setText("demo-feedback", attempts[0].judge.output);
-        showStatus("second-status", attempts[1]);
-        setText("second-candidate", attempts[1].candidate);
-        setText("replay-note", data.replay.replay_note);
-      };
-      const renderTable = (data, comparison) => {
-        const grouped = new Map();
-        for (const row of comparison.rows) {
-          const score = data.selection.find((item) => item.problem_id === row.problem_id)?.score;
-          const finalStatus = (runs) => (runs[0].at(-1) ?? row.initial).judge.status;
-          grouped.set(row.problem_id, { problem_id: row.problem_id, score, one: row.initial.judge.status,
-            blind: finalStatus(row.blind), feedback: finalStatus(row.feedback) });
-        }
+      const renderTable = (rows) => {
         const body = byId("results-body");
         body.replaceChildren();
-        for (const row of grouped.values()) {
+        for (const row of rows) {
           const tr = document.createElement("tr");
-          [row.problem_id, row.score, row.one, row.blind, row.feedback].forEach((value, index) => {
+          [row.id, kinds[row.category]].forEach((value) => {
             const cell = document.createElement("td");
-            const failed = index >= 2 && value !== "pass";
-            cell.append(failed ? stamp(value) : plain(value));
+            cell.textContent = value;
             tr.append(cell);
           });
+          for (const key of ["one", "tests_blind", "loop"]) {
+            const cell = document.createElement("td");
+            cell.append(row[key] ? "Passed" : stamp(false));
+            tr.append(cell);
+          }
           body.append(tr);
         }
-        for (const [key, label] of [["one", "First try"], ["blind", "Asked again"], ["feedback", "Shown the errors"]]) {
-          const good = [...grouped.values()].filter((row) => row[key] === "pass").length;
-          setText(`pins-${key}-label`, `${label}: ${good} of ${grouped.size} passed`);
-          byId(`pins-${key}`).innerHTML = [...grouped.values()].map((row) => row[key] === "pass"
+        for (const [key, label] of [["one", "One try"], ["tests_blind", "Given the tests, asked again"], ["loop", "SiliconLoop"]]) {
+          const good = rows.filter((row) => row[key]).length;
+          setText(`pins-${key}-label`, `${label}: ${good} of ${rows.length} passed`);
+          byId(`pins-${key}`).innerHTML = rows.map((row) => row[key]
             ? '<svg viewBox="0 0 20 74"><path d="M10 0V74"/></svg>'
             : '<svg viewBox="0 0 20 74"><path class="bent" d="M10 0V26L3 44L15 56"/></svg>').join("");
         }
-        byId("show-all").hidden = grouped.size <= 12;
+        byId("show-all").hidden = rows.length <= 12;
       };
-      const load = (path) => fetch(path).then((response) => {
+      fetch("data/cvdp.json").then((response) => {
         if (!response.ok) throw new Error(`Results request failed: ${response.status}`);
         return response.json();
-      });
-      Promise.all([load("data/results.json"), load("data/comparison.json")]).then(([data, comparison]) => {
-        renderTable(data, comparison);
-        const option = document.createElement("option");
-        option.value = "replay";
-        option.textContent = `Test ${data.replay.problem_id} | passed on the second try`;
-        selectedRun.append(option);
-        renderReplay(data);
+      }).then((data) => {
+        renderTable(data.rows);
+        renderReplay(data.replay);
       }).catch((error) => {
         setText("replay-note", `Could not load the recorded results: ${error.message}`);
       });
       byId("show-all").addEventListener("click", (event) => {
         const all = document.querySelector(".result-table").classList.toggle("all");
         event.target.setAttribute("aria-expanded", all);
-        event.target.textContent = all ? "Show the first 12" : "Show all 60 problems";
+        event.target.textContent = all ? "Show the first 12" : "Show all 178 tasks";
       });
-      byId("replay-button").addEventListener("click", () => kitToast("Showing the recorded fix below"));
     })();
   </script>
 </body>

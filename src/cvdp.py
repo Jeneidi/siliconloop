@@ -206,6 +206,8 @@ def waveform(path: Path, failed_at: re.Match | None, columns: int = 24, rows: in
                 if values:
                     history.append((now, dict(values)))
                     del history[:-columns]
+                if not words[0][1:].isdigit():  # A killed simulation can leave a half-written last line.
+                    continue
                 now = int(words[0][1:]) * scale
                 if now > end:
                     break

@@ -1,0 +1,634 @@
+{
+ "model": "claude-haiku-5-5",
+ "split": "dev",
+ "summary": {
+  "parts_removed": {
+   "tasks": 84,
+   "designs": 51,
+   "arms": {
+    "loop": {
+     "passed": 82,
+     "cost_usd": 0.829,
+     "calls": 128
+    },
+    "no_tests": {
+     "passed": 70,
+     "cost_usd": 0.951,
+     "calls": 171,
+     "loop_minus_this_95": [
+      0.0694,
+      0.2254
+     ]
+    },
+    "no_log_or_waveform": {
+     "passed": 76,
+     "cost_usd": 1.136,
+     "calls": 148,
+     "loop_minus_this_95": [
+      0.0235,
+      0.1282
+     ]
+    },
+    "no_waveform": {
+     "passed": 82,
+     "cost_usd": 1.084,
+     "calls": 131,
+     "loop_minus_this_95": [
+      0.0,
+      0.0
+     ]
+    }
+   }
+  }
+ },
+ "rows": [
+  {
+   "id": "cvdp_copilot_64b66b_decoder_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_64b66b_decoder_0011",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_8x3_priority_encoder_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_8x3_priority_encoder_0013",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_Carry_Lookahead_Adder_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_Carry_Lookahead_Adder_0005",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_FIR_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_FIR_0003",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_GFCM_0001",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_GFCM_0003",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_MSHR_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_MSHR_0008",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_String_to_ASCII_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_arithmetic_progression_generator_0003",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_arithmetic_progression_generator_0015",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_axi_alu_0001",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_barrel_shifter_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_barrel_shifter_0037",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_barrel_shifter_0054",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_barrel_shifter_0058",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_barrel_shifter_0064",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_bcd_adder_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_bcd_counter_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_cascaded_adder_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_cascaded_adder_0025",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_cellular_automata_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_comparator_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_configurable_digital_low_pass_filter_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_configurable_digital_low_pass_filter_0004",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_configurable_digital_low_pass_filter_0011",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_configurable_digital_low_pass_filter_0014",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": false,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_cont_adder_0006",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_cont_adder_0023",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_crossbar_switch_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_data_bus_controller_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_data_width_converter_0003",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_dbi_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_dbi_0008",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_dbi_dec_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_digital_dice_roller_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_digital_dice_roller_0004",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_dot_product_0002",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_dot_product_0005",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_ethernet_packet_parser_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": false,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_filo_0005",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_filo_0033",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_hill_cipher_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_hmac_register_0001",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": false,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_icache_controller_0001",
+   "loop": false,
+   "no_tests": false,
+   "no_log_or_waveform": false,
+   "no_waveform": false
+  },
+  {
+   "id": "cvdp_copilot_image_stego_0004",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_load_store_unit_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_load_store_unit_0003",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_load_store_unit_0009",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_microcode_sequencer_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_modified_booth_mul_0002",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_modified_booth_mul_0005",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_moving_average_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_moving_average_0005",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_perceptron_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_perceptron_0006",
+   "loop": false,
+   "no_tests": false,
+   "no_log_or_waveform": false,
+   "no_waveform": false
+  },
+  {
+   "id": "cvdp_copilot_perceptron_0013",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": false,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_piso_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_pkt_detector_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_prim_max_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_register_file_2R1W_0006",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_register_file_2R1W_0013",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_restoring_division_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_rgb2ycbcr_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_round_robin_arbiter_0005",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_rounding_0001",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_sdram_controller_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_serial_in_parallel_out_0004",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_serial_in_parallel_out_0011",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_serial_in_parallel_out_0014",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_signal_correlator_0015",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_sorter_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_sorter_0003",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_sorter_0009",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_sorter_0031",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_sound_generator_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_sync_serial_communication_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": false,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_sync_serial_communication_0014",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_virtual2physical_tlb_0001",
+   "loop": true,
+   "no_tests": true,
+   "no_log_or_waveform": true,
+   "no_waveform": true
+  },
+  {
+   "id": "cvdp_copilot_wb2ahb_0001",
+   "loop": true,
+   "no_tests": false,
+   "no_log_or_waveform": false,
+   "no_waveform": true
+  }
+ ]
+}

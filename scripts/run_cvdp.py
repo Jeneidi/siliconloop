@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import random
 import sys
@@ -108,15 +109,40 @@ def summary(rows: list[dict]) -> dict:
     return result
 
 
+def recheck(data: Path) -> None:
+    """Run the saved final designs of the loop and its strongest rival again. No model needed."""
+    rows = json.loads(gzip.decompress((DATA / "final.json.gz").read_bytes()))["rows"]
+    tasks = load_tasks(data, [row["id"] for row in rows])
+
+    def verdicts(pair):
+        row, task = pair
+        return [(arm, [official_test(task, row["arms"][arm]["attempts"][-1]["design"], seed)["status"] for seed in SCORING_SEEDS],
+                 row["arms"][arm]["scores"]) for arm in ("tests_blind", "loop")]
+
+    passed, changed = defaultdict(int), []
+    with ThreadPoolExecutor(4) as pool:
+        for row, results in zip(rows, pool.map(verdicts, zip(rows, tasks))):
+            for arm, now, saved in results:
+                passed[arm] += set(now) == {"pass"}
+                if now != saved:
+                    changed.append((row["id"], arm, saved, now))
+    print(dict(passed), "changed verdicts:", changed or "none")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", choices=("dev", "final"), default="dev")
     parser.add_argument("--data", type=Path, default=DATA / "cvdp_v1.1.0_nonagentic_code_generation_no_commercial.jsonl")
-    parser.add_argument("--out", type=Path, required=True, help="Folder for one resumable file per task")
+    parser.add_argument("--out", type=Path, help="Folder for one resumable file per task")
     parser.add_argument("--cap", type=float, default=15, help="Stop at this listed cost in USD")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--ablate", action="store_true", help="Remove one part of the loop at a time")
+    parser.add_argument("--recheck", action="store_true", help="Run the saved designs again without a model")
     args = parser.parse_args()
+    if args.recheck:
+        return recheck(args.data)
+    if not args.out:
+        parser.error("--out is required")
     ids = json.loads((DATA / "split.json").read_text())[args.split][:args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
     model = Model(args.out / "replies", args.cap)

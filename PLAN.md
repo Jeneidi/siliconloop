@@ -61,7 +61,7 @@ stops at $12.
 
 If the method changes after the final run, this test is spent and a new one is needed.
 
-## Notes added while the final test was running, before any final result was read
+## Notes added while the final test was running
 - The first version of this file said that tests in the prompt from the start cost more. The bill says about the same
   ($0.84 for the loop). Corrected above. The method did not change.
 - Development numbers for the strongest rival: 69 of 84 for one try with the tests, 74 of 84 with blind retries of it for
@@ -72,3 +72,12 @@ If the method changes after the final run, this test is spent and a new one is n
 - The run stopped once because the model calls stopped answering. It resumed from the saved replies.
 - A model call was cut off after 5 minutes and asked again. One long repair could never finish that way, so the limit is now
   15 minutes.
+- While fixing these stops I saw the progress lines (passed or not) of five final tasks. I did not open any task, and no prompt
+  or rule changed because of them.
+
+## Result, added after the final run
+One run on the 178 final tasks. SiliconLoop 175, strongest rival (`tests_blind`) 154, `old` 136, `blind` 117, `one` 98. All three
+ranges in the win rule are above zero. On the 46 tasks with half of the tests hidden: 40, against 29 and 22. The method was not
+changed after this. Removing the waveform table on the development tasks changed nothing, so it is not a cause of the gain.
+Later code edits: a repeat of the same design on the same tests is run once, and a half-written waveform file no longer stops
+the script.

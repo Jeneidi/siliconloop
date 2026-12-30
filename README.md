@@ -1,47 +1,63 @@
 # SiliconLoop
 
-Claude writes a SystemVerilog circuit from an English specification. Icarus Verilog checks its outputs against a reference design.
+An agent that writes a circuit from a description, runs your tests, and repairs what fails. Each repair sees the test files and what happened around the first failed check.
+
+**On 178 NVIDIA chip design tasks it passed 175 (98%). One try passed 98 (55%). The best simple method, for the same money, passed 154 (87%).**
 
 Live demo: https://siliconloop.mjeneidi.com
 
 ## The result
 
-On 60 selected VerilogEval problems, feedback beat blind retries by eight passes in the first comparison and six in the repeat. Every extra pass started with the same Icarus enum error.
+The tasks come from [NVIDIA CVDP](https://github.com/NVlabs/cvdp_benchmark): write a module, complete one, change one, or fix a bug. Each has its own cocotb tests. A pass means the full test set passes twice, with random inputs that no method has seen.
 
-| Method | First comparison | Repeat | Excluding the 14 cast errors, both runs |
+| Method, all with Claude Haiku 5.5 | Passed of 178 | List cost | SiliconLoop is ahead by (95% range) |
 | --- | ---: | ---: | ---: |
-| One try | 41/60 (68.3%) | Same first tries | 41/46 (89.1%) |
-| Up to three tries without feedback | 48/60 (80.0%) | 49/60 (81.7%) | 42/46 (91.3%) |
-| Up to three tries with feedback | 56/60 (93.3%) | 55/60 (91.7%) | 42/46 (91.3%) |
+| One try from the description | 98 (55.1%) | $0.60 | 43 points (36 to 51) |
+| Ask again until it passes | 117 (65.7%) | $1.89 | 33 points (25 to 41) |
+| SiliconLoop, October version | 136 (76.4%) | $1.13 | 22 points (15 to 29) |
+| One try with the test files in the prompt | 149 (83.7%) | $1.35 | 15 points (9 to 21) |
+| Same prompt, ask again until it passes | 154 (86.5%) | $2.09 | **12 points (7 to 18)** |
+| **SiliconLoop** | **175 (98.3%)** | **$2.04** | |
 
-**A type change alone reproduced 13 of the 15 gains over one try in the first comparison.** Here is what happened to the 19 initial failures.
+Both "ask again" methods could spend on each task at least what SiliconLoop spent there. They stop when a task passes.
 
-- **14 compile errors.** Icarus required an explicit cast for an enum assignment in every case. A separate check replaced the enum state type with plain `logic` of the same width. The enum constants and circuit logic stayed the same. Thirteen passed. Prob155 still had 76 mismatches. Feedback passed all 14 in the first comparison and 13 in the repeat.
-- **2 wrong outputs.** Both retry methods fixed Prob143. Neither fixed Prob149.
-- **3 timeouts.** Prob082, Prob141 and Prob156 hit the testbench limit even with the official design in place of the candidate. All three stay in the denominator.
+**Does it only fit the tests it sees?** On the 46 tasks with two or more tests, I deleted every second test from what the loop sees and runs. The full set still decided the score. The loop passed 40 of 46, asking again 29, one try 22. Of the 20 designs it repaired, 18 also passed the hidden tests. With all tests visible it passed 46.
 
-**A separate one-shot prompt passed 54/60 (90.0%).** It warned about Icarus enum casts and suggested `logic` and `localparam`. All 14 original cast cases passed. Three designs gave wrong outputs and three timed out. This was one fresh sample per problem, so the difference also includes sampling variation.
+**Missing names.** 14 of the 80 failed first tries failed because the tests use a name that the description never gives. Without those 14 tasks the loop passes 162 of 164 and the best simple method 146. I looked at this split after the run.
 
-The [original run](site/data/results.json) counted those timeouts as passes because the testbench reported zero mismatches at shutdown. Rechecking all 78 saved attempts changed only those three verdicts. The original 44/60 and 59/60 became 41/60 and 56/60. The [corrected attempts and controls](site/data/comparison.json) include the raw judge output.
+**What matters.** I removed one part of the repair prompt at a time, on the 84 development tasks. The full loop passes 82.
+
+| Removed | Passed of 84 | Loss (95% range) |
+| --- | ---: | ---: |
+| The test files | 70 | 14 points (7 to 23) |
+| The log and the waveform table | 76 | 7 points (2 to 13) |
+| The waveform table only | 82 | none, same result on every task |
+
+So the test files and the log do the work. The waveform table did not help here. It stays because it was part of the method that I fixed before the final run.
+
+The method, the rivals and the measure were written down in [PLAN.md](PLAN.md) and committed before the final run. The 84 tasks used to build the method are on other designs.
 
 ## How it works
 
-1. Rank compatible problems before any model call. The fixed score uses state-machine and timing keywords and the lengths of the prompt, reference and testbench. Ties go to the lower problem ID.
-2. Start both arms with the same saved first design for each problem. The model is Claude Haiku 5.5 (`claude-haiku-5-5`).
-3. After a failure, a blind retry repeats the original prompt in a fresh call. A feedback retry includes the specification, previous candidate and up to 6,000 characters of judge output. Both arms stop at the first pass or after three attempts.
-4. The first comparison reuses the 18 recorded feedback retries. The three newly identified timeouts each get two feedback retries. The second comparison draws fresh retries in both arms.
+1. Write the file from the description. Most easy tasks end here.
+2. Run the tests in Icarus Verilog with two random seeds.
+3. On a failure, find the first failed check in the log. Read the recorded waveform and keep the last 24 value changes of the top module.
+4. Ask for a repair with the design, the tests, the log near the failure and the waveform table.
+5. If the same check fails again, drop the design and start over from the description and the tests. Stop after five calls.
 
-The comparison used 156 new subscription CLI calls. Blind retries used 32 and 34 calls. Feedback used 6 new calls in the first comparison and 24 in the repeat. The warning prompt used 60. In the raw data, each row shares one `initial` attempt. The two lists under each of `blind` and `feedback` hold retries only, in run order.
+The October version pasted the first 6,000 characters of the raw log. On these tests that is mostly start-up messages.
 
-The judge compiles the candidate, reference and testbench with `iverilog -g2012`, then runs `vvp`. Each process has a 10-second limit. A testbench `TIMEOUT` overrides `Mismatches: 0`. A pass requires a successful simulation with zero mismatches. For Icarus 13, the judge removes one forward reference from the debug dump list. The comparison logic stays intact.
-
-## Data and license
-
-The [NVlabs VerilogEval repository](https://github.com/NVlabs/verilog-eval) provides 156 MIT-licensed `dataset_spec-to-rtl` problems. The [manifest](data/verilog_eval/manifest.json) records the source. The Icarus Verilog 13.0 compatibility sweep compiled 155 fixtures. Prob099's testbench references Y2 and Y4, which its reference module does not expose.
+| File | What it does |
+| --- | --- |
+| `src/agent.py` | Prompts, evidence, the loop and the blind retries |
+| `src/cvdp.py` | Runs a task's own tests in a scratch folder, reads the waveform, hides half of the tests |
+| `scripts/run_cvdp.py` | All methods on one split, with ranges |
+| `data/cvdp/final.json.gz` | Every design, verdict and cost from the final run |
+| `data/cvdp/parts.json` | Results with one part removed |
 
 ## How to run
 
-Install Python 3.11 and Icarus Verilog (`sudo apt install iverilog` on Ubuntu or `brew install icarus-verilog` on macOS). Put both `iverilog` and `vvp` on PATH or set `IVERILOG` and `VVP` to their executable paths. The tests use the checked-in fixtures and need no model account.
+You need Python 3.11 or 3.12 and Icarus Verilog (`brew install icarus-verilog` or `sudo apt install iverilog`).
 
 ```bash
 python3 -m venv .venv
@@ -49,28 +65,41 @@ python3 -m venv .venv
 .venv/bin/python -m pytest -q
 ```
 
-To rerun the comparison, sign in to the Claude Code CLI with a subscription. This command rejudges the archived candidates before making up to 180 new CLI calls, at most six at a time. It writes to a new file. The comparison bypasses the prompt cache. Service errors consume the call budget and are retried separately from design failures.
+The tests need no model and no download. To run the saved designs again, also without a model:
 
 ```bash
-.venv/bin/python scripts/run_experiment.py --compare comparison-new.json
+.venv/bin/python scripts/download_cvdp.py
+.venv/bin/python scripts/run_cvdp.py --recheck
 ```
 
-To generate a new baseline and feedback run, use a separate output path. This mode caches responses by model, prompt and retry identity.
+To repeat the experiment, sign in to the Claude Code CLI. The final split makes about 1,000 calls and took several hours at four calls at a time. It costs about $6 at list price, and it can resume.
 
 ```bash
-.venv/bin/python scripts/run_experiment.py --output baseline-new.json --problems 60 --retries 2 --model claude-haiku-5-5
+.venv/bin/python scripts/run_cvdp.py --split final --out data/cvdp/runs/again
+.venv/bin/python scripts/run_cvdp.py --split dev --ablate --out data/cvdp/runs/parts
 ```
 
-Serve the site locally at http://127.0.0.1:8000 to see the recorded comparison and Prob151 replay.
+On macOS the tests run in a sandbox: no network, no writes outside a scratch folder. On Linux there is no sandbox, so use a container for designs you do not trust.
 
-```bash
-python3 -m http.server 8000 --bind 127.0.0.1 --directory site
-```
+To see the site: `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`
 
-## Limitations
+## Limits
 
-The sample covers one model and 60 problems selected by a heuristic. Both comparisons share the same first attempts. Their spread measures retry variation only. The feedback prompt adds both the previous design and the diagnostic, so this experiment cannot isolate their individual effects. Passing these testbenches does not prove circuit correctness on every input.
+- One model at low effort, one run per task. The ranges cover the choice of tasks, not a second run of the model.
+- The loop reads the tests. This is not the official CVDP setting, where the model sees only the description. Do not compare 98% with the CVDP leaderboard.
+- When the description and the tests disagree, the loop follows the tests. In some repairs the code says so in a comment. A wrong test gives a wrong circuit.
+- Passing tests does not prove a circuit right for every input. Nothing here checks area, timing or synthesis.
+- The tasks are public, so the model may have seen some of them in training. All methods use the same model.
+- 40 of the 302 public tasks need Verilator or Yosys and are left out.
 
-## Credits
+## The earlier test
 
-Built by Mohammad Jeneidi. The original run was recorded on 2026-10-12. The recheck and controls were recorded on 2026-12-24.
+The first version ran on 60 [VerilogEval](https://github.com/NVlabs/verilog-eval) problems. It passed 56, asking again 48 and one try 41. One coding rule, an explicit enum cast that Icarus asks for, explained 13 of the 15 gains, and one warning in the prompt got 54 in one try. That is why I moved to a harder set. The [runs](site/data/comparison.json) and `scripts/run_experiment.py` are still here.
+
+## Data and licences
+
+- CVDP v1.1.0 by NVIDIA: text under CC BY 4.0, code under Apache 2.0, with parts from other open source projects listed in its [NOTICE](https://huggingface.co/datasets/nvidia/cvdp-benchmark-dataset/blob/main/NOTICE). The dataset is downloaded, not copied here. `final.json.gz` holds designs that the model wrote for these tasks, and some change code from the dataset. `site/data/cvdp.json` quotes one task.
+- VerilogEval by NVlabs: MIT.
+- SiliconLoop: MIT.
+
+Built by Mohammad Jeneidi. Final run: 30 December 2026.

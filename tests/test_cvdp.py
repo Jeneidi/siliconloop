@@ -1,3 +1,4 @@
+import gzip
 import json
 
 import agent
@@ -49,6 +50,12 @@ def test_verdicts_and_waveform():
     assert rows["a"][-1] == rows["y"][-1] == "ff"
 
 
+def test_half_written_waveform_is_read(tmp_path):
+    dump = tmp_path / "x.fst"
+    dump.write_text("$timescale 1ns $end\n$scope module inc $end\n$var wire 1 ! a $end\n$upscope $end\n#0\n0!\n#5\n1!\n#")
+    assert cvdp.waveform(dump, None).splitlines()[1].split() == ["a", "0", "1"]
+
+
 def test_hanging_design_is_a_timeout():
     hangs = GOOD.replace("endmodule", "initial while (1) #0; endmodule")
     assert cvdp.official_test(TASK, hangs, 1, seconds=3)["status"] == "timeout"
@@ -92,3 +99,11 @@ def test_split_keeps_every_design_on_one_side():
     designs = {side: {cvdp.design_of(i) for i in ids} for side, ids in split.items()}
     assert not designs["dev"] & designs["final"]
     assert (len(split["dev"]), len(split["final"])) == (84, 178)
+
+
+def test_published_numbers_match_the_saved_run():
+    rows = json.loads(gzip.decompress((cvdp.ROOT / "data/cvdp/final.json.gz").read_bytes()))["rows"]
+    passed = {arm: sum(row["arms"][arm]["passed"] for row in rows) for arm in ("one", "old", "blind", "tests_blind", "loop")}
+    assert (len(rows), passed) == (178, {"one": 98, "old": 136, "blind": 117, "tests_blind": 154, "loop": 175})
+    site = json.loads((cvdp.ROOT / "site/data/cvdp.json").read_text())["rows"]
+    assert all(sum(row[arm] for row in site) == passed[arm] for arm in ("one", "blind", "tests_blind", "loop"))
