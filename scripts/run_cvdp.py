@@ -1,0 +1,113 @@
+"""Compare one try, equal-money blind retries, the 2026-10 loop and the current loop on CVDP tasks."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import sys
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
+
+from agent import Model, attempt, blind, solve
+from cvdp import design_of, hide_half, load_tasks, official_test, target
+from run_experiment import prompt_for_retry
+
+DATA = ROOT / "data/cvdp"
+SCORING_SEEDS = (101, 102)  # The loop only ever sees seed 1.
+
+
+def old_loop(model: Model, task: dict, first: dict, retries: int = 2) -> list[dict]:
+    """The method behind the VerilogEval result: the last design plus the first 6,000 characters of raw log."""
+    attempts = [first]
+    while attempts[-1]["status"] != "pass" and len(attempts) <= retries:
+        number = len(attempts)
+        prompt = prompt_for_retry(task["input"]["prompt"], attempts[-1]["design"], attempts[-1]["log"], number)
+        prompt = prompt.replace("exactly one complete standalone SystemVerilog module named TopModule and nothing else",
+                                f"the complete contents of {target(task)} and nothing else")
+        attempts.append(attempt(model, task, prompt, f"{task['id']}:old:{number}"))
+    return attempts
+
+
+def run_task(model: Model, task: dict, out: Path) -> dict:
+    path = out / f"{task['id']}.json"
+    if path.exists():
+        return json.loads(path.read_text())
+    loop = solve(model, task)
+    money = sum(a["cost"] for a in loop)
+    arms = {"loop": loop, "one": loop[:1], "blind": blind(model, task, money), "old": old_loop(model, task, loop[0]),
+            "tests_blind": blind(model, task, money, tests=True)}
+    arms["tests_one"] = arms["tests_blind"][:1]
+    half = hide_half(task)
+    if half:
+        arms["half_loop"] = solve(model, half)
+        arms["half_blind"] = blind(model, half, sum(a["cost"] for a in arms["half_loop"]))
+    scored = {}
+    row = {"id": task["id"], "design": design_of(task["id"]), "category": task["categories"][0], "arms": {}}
+    for arm, attempts in arms.items():
+        design = attempts[-1]["design"]
+        if design not in scored:
+            scored[design] = [official_test(task, design, seed)["status"] for seed in SCORING_SEEDS]
+        row["arms"][arm] = {"passed": set(scored[design]) == {"pass"}, "scores": scored[design],
+                            "cost": round(sum(a["cost"] for a in attempts), 6),
+                            "attempts": [{k: a[k] for k in ("status", "check", "cost", "design")} for a in attempts]}
+    path.write_text(json.dumps(row))
+    return row
+
+
+def interval(rows: list[dict], new: str, old: str, draws: int = 10_000) -> list[float]:
+    """95% range of the paired gain, resampling whole designs because tasks on one design are related."""
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["design"]].append(row["arms"][new]["passed"] - row["arms"][old]["passed"])
+    groups, rng, gains = list(groups.values()), random.Random(0), []
+    for _ in range(draws):
+        picked = [gain for group in rng.choices(groups, k=len(groups)) for gain in group]
+        gains.append(sum(picked) / len(picked))
+    gains.sort()
+    return [round(gains[int(draws * q)], 4) for q in (0.025, 0.975)]
+
+
+def summary(rows: list[dict]) -> dict:
+    """Every arm on all tasks, then the arms that saw half of the tests on the tasks that have two or more."""
+    half = [row for row in rows if "half_loop" in row["arms"]]
+    result = {}
+    for name, chosen, new, arms in (("all", rows, "loop", ("one", "old", "blind", "tests_one", "tests_blind", "loop")),
+                                    ("half_hidden", half, "half_loop", ("one", "half_blind", "half_loop"))):
+        part = result[name] = {"tasks": len(chosen), "designs": len({row["design"] for row in chosen}), "arms": {}}
+        for arm in arms if chosen else ():
+            cells = [row["arms"][arm] for row in chosen]
+            part["arms"][arm] = {"passed": sum(c["passed"] for c in cells), "cost_usd": round(sum(c["cost"] for c in cells), 3),
+                                 "calls": sum(len(c["attempts"]) for c in cells)}
+            if arm != new:
+                part["arms"][arm]["loop_minus_this_95"] = interval(chosen, new, arm)
+    return result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--split", choices=("dev", "final"), default="dev")
+    parser.add_argument("--data", type=Path, default=DATA / "cvdp_v1.1.0_nonagentic_code_generation_no_commercial.jsonl")
+    parser.add_argument("--out", type=Path, required=True, help="Folder for one resumable file per task")
+    parser.add_argument("--cap", type=float, default=15, help="Stop at this listed cost in USD")
+    parser.add_argument("--limit", type=int)
+    args = parser.parse_args()
+    ids = json.loads((DATA / "split.json").read_text())[args.split][:args.limit]
+    args.out.mkdir(parents=True, exist_ok=True)
+    model = Model(args.out / "replies", args.cap)
+    with ThreadPoolExecutor(10) as pool:
+        rows = []
+        for row in pool.map(lambda task: run_task(model, task, args.out), load_tasks(args.data, ids)):
+            rows.append(row)
+            print(len(rows), row["id"], {arm: cell["passed"] for arm, cell in row["arms"].items()}, flush=True)
+    result = {"model": model.name, "split": args.split, "summary": summary(rows), "rows": rows}
+    (args.out / "result.json").write_text(json.dumps(result, indent=1) + "\n")
+    print(json.dumps(result["summary"], indent=1))
+
+
+if __name__ == "__main__":
+    main()

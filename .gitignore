@@ -9,3 +9,5 @@ node_modules/
 *.out
 *.vcd
 .vercel
+data/cvdp/*.jsonl
+data/cvdp/runs/
