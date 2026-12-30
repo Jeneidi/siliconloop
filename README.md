@@ -8,7 +8,7 @@ Live demo: https://siliconloop.mjeneidi.com
 
 ## The result
 
-The tasks come from [NVIDIA CVDP](https://github.com/NVlabs/cvdp_benchmark): write a module, complete one, change one, or fix a bug. Each has its own cocotb tests. A pass means the full test set passes twice, with random inputs that no method has seen.
+The tasks come from [NVIDIA CVDP](https://github.com/NVlabs/cvdp_benchmark): write a module, complete one, change one, or fix a bug. Each has its own cocotb tests. A pass means the full test set passes twice, with random seeds that no method has seen.
 
 | Method, all with Claude Haiku 5.5 | Passed of 178 | List cost | SiliconLoop is ahead by (95% range) |
 | --- | ---: | ---: | ---: |
@@ -89,6 +89,7 @@ To see the site: `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`
 
 - One model at low effort, one run per task. The ranges cover the choice of tasks, not a second run of the model.
 - The loop reads the tests. This is not the official CVDP setting, where the model sees only the description. Do not compare 98% with the CVDP leaderboard.
+- Many tests use fixed inputs, so new seeds change nothing for them. The hidden-test check above is the stronger one.
 - When the description and the tests disagree, the loop follows the tests. In some repairs the code says so in a comment. A wrong test gives a wrong circuit.
 - Passing tests does not prove a circuit right for every input. Nothing here checks area, timing or synthesis.
 - The tasks are public, so the model may have seen some of them in training. All methods use the same model.
