@@ -72,6 +72,8 @@ The tests need no model and no download. To run the saved designs again, also wi
 .venv/bin/python scripts/run_cvdp.py --recheck
 ```
 
+I did this on 30 December 2026 for SiliconLoop and the best simple method. All 712 verdicts were the same as in the final run.
+
 To repeat the experiment, sign in to the Claude Code CLI. The final split makes about 1,000 calls and took several hours at four calls at a time. It costs about $6 at list price, and it can resume.
 
 ```bash
