@@ -21,6 +21,8 @@ from run_experiment import prompt_for_retry
 
 DATA = ROOT / "data/cvdp"
 SCORING_SEEDS = (101, 102)  # The loop only ever sees seeds 1 and 2.
+# The dataset's NOTICE gives no licence for the code behind these tasks, so the designs written for them are not saved here.
+NO_LICENCE = ("cvdp_copilot_32_bit_Brent_Kung_PP_adder_0001", "cvdp_copilot_vga_controller_0001", "cvdp_copilot_vga_controller_0006")
 
 
 def old_loop(model: Model, task: dict, first: dict, retries: int = 2) -> list[dict]:
@@ -140,24 +142,87 @@ def five_calls(model: Model, data: Path) -> None:
     print(json.dumps(saved["summary"], indent=1))
 
 
-def recheck(data: Path) -> None:
+def again(model: Model, thinker: Model, data: Path, out: Path, jobs: int) -> None:
+    """Two checks on the finished result. Neither changes the table or the method.
+
+    second_run: the loop and the best simple rival once more on every final task, all calls new.
+    medium: each method at medium effort on the tasks it failed in the first run."""
+    first = json.loads(gzip.decompress((DATA / "final.json.gz").read_bytes()))["rows"]
+    tasks = {t["id"]: t for t in load_tasks(data, [r["id"] for r in first])}
+    methods = {"loop": solve, "tests_blind_5": lambda m, t: blind(m, t, float("inf"), tests=True, most=5)}
+
+    def one(job):
+        kind, row, arms = job
+        path = out / f"{kind}-{row['id']}.json"
+        if path.exists():
+            return json.loads(path.read_text())
+        task, result = tasks[row["id"]], {"id": row["id"], "design": row["design"], "arms": {}}
+        for arm in arms:
+            try:
+                tries = methods[arm](thinker if kind == "medium" else model, task)
+            except RuntimeError as error:
+                if kind != "medium" or thinker.spent >= thinker.cap:
+                    raise
+                result["arms"][arm] = {"passed": False, "no_answer": str(error)[:200], "cost": 0, "attempts": []}
+                continue
+            scores = [official_test(task, tries[-1]["design"], seed)["status"] for seed in SCORING_SEEDS]
+            result["arms"][arm] = {"passed": set(scores) == {"pass"}, "scores": scores,
+                                   "cost": round(sum(a["cost"] for a in tries), 6), "design": tries[-1]["design"],
+                                   "attempts": [{k: a[k] for k in ("status", "check", "cost")} for a in tries]}
+        path.write_text(json.dumps(result))
+        print(kind, row["id"], {arm: cell["passed"] for arm, cell in result["arms"].items()},
+              round(model.spent + thinker.spent, 2), flush=True)
+        return result
+
+    plan = [("medium", r, [arm for arm in methods if not r["arms"][arm]["passed"]]) for r in first]
+    plan = [job for job in plan if job[2]] + [("second_run", r, list(methods)) for r in first]
+    with ThreadPoolExecutor(jobs) as pool:
+        results = list(pool.map(one, plan))
+    saved = {kind: [r for job, r in zip(plan, results) if job[0] == kind] for kind in ("second_run", "medium")}
+    for row in saved["second_run"]:
+        if row["id"] in NO_LICENCE:
+            for cell in row["arms"].values():
+                cell["design"] = ""
+    saved["summary"] = again_summary(first, saved)
+    (DATA / "again.json.gz").write_bytes(gzip.compress(json.dumps(saved).encode(), mtime=0))
+    print(json.dumps(saved["summary"], indent=1))
+
+
+def again_summary(first: list[dict], saved: dict) -> dict:
+    arms, second = ("loop", "tests_blind_5"), saved["second_run"]
+    count = lambda rows, arm: sum(r["arms"][arm]["passed"] for r in rows if arm in r["arms"])
+    cost = lambda rows, arm: round(sum(r["arms"][arm]["cost"] for r in rows if arm in r["arms"]), 3)
+    both = [{"design": a["design"], "arms": {arm: {"passed": (a["arms"][arm]["passed"] + b["arms"][arm]["passed"]) / 2}
+                                            for arm in arms}} for a, b in zip(first, second, strict=True)]
+    return {"second_run": {arm: {"passed": count(second, arm), "cost_usd": cost(second, arm)} for arm in arms},
+            "second_run_loop_minus_rival_95": interval(second, *arms),
+            "both_runs_loop_minus_rival_95": interval(both, *arms),
+            "changed_verdict": {arm: sum(a["arms"][arm]["passed"] != b["arms"][arm]["passed"] for a, b in zip(first, second))
+                                for arm in arms},
+            "medium_on_first_run_failures": {arm: {"tasks": sum(arm in r["arms"] for r in saved["medium"]),
+                                                   "passed": count(saved["medium"], arm), "cost_usd": cost(saved["medium"], arm)}
+                                             for arm in arms}}
+
+
+def recheck(data: Path, jobs: int) -> None:
     """Run the saved final designs of the loop and its strongest rival again. No model needed."""
     rows = json.loads(gzip.decompress((DATA / "final.json.gz").read_bytes()))["rows"]
+    rows = [row for row in rows if row["id"] not in NO_LICENCE]  # Their code is not in the repo.
     tasks = load_tasks(data, [row["id"] for row in rows])
 
     def verdicts(pair):
         row, task = pair
         return [(arm, [official_test(task, row["arms"][arm]["attempts"][-1]["design"], seed)["status"] for seed in SCORING_SEEDS],
-                 row["arms"][arm]["scores"]) for arm in ("tests_blind", "loop")]
+                 row["arms"][arm]["scores"]) for arm in ("tests_blind", "tests_blind_5", "loop")]
 
     passed, changed = defaultdict(int), []
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(jobs) as pool:
         for row, results in zip(rows, pool.map(verdicts, zip(rows, tasks))):
             for arm, now, saved in results:
                 passed[arm] += set(now) == {"pass"}
                 if now != saved:
                     changed.append((row["id"], arm, saved, now))
-    print(dict(passed), "changed verdicts:", changed or "none")
+    print(len(rows), "tasks,", dict(passed), "changed verdicts:", changed or "none")
     hint = json.loads((DATA / "cast_hint.json").read_text())["runs"]  # The rival's two extra passes with a warning.
     for task, run in zip(load_tasks(data, [run["id"] for run in hint]), hint):
         print(run["id"], [official_test(task, run["design"], seed)["status"] for seed in SCORING_SEEDS])
@@ -173,14 +238,18 @@ def main() -> None:
     parser.add_argument("--ablate", action="store_true", help="Remove one part of the loop at a time")
     parser.add_argument("--five-calls", action="store_true", help="Give the best simple rival of the saved final run five calls")
     parser.add_argument("--recheck", action="store_true", help="Run the saved designs again without a model")
+    parser.add_argument("--again", action="store_true", help="A second run of the loop and the best simple rival, and medium effort on their failures")
+    parser.add_argument("--jobs", type=int, default=4, help="Tasks at the same time for --recheck and --again")
     args = parser.parse_args()
     if args.recheck:
-        return recheck(args.data)
+        return recheck(args.data, args.jobs)
     if not args.out:
         parser.error("--out is required")
     ids = json.loads((DATA / "split.json").read_text())[args.split][:args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
     model = Model(args.out / "replies", args.cap)
+    if args.again:
+        return again(model, Model(args.out / "medium", 2, effort="medium", patience=2), args.data, args.out, args.jobs)
     if args.five_calls:
         return five_calls(model, args.data)
     def run(model, task, out):
