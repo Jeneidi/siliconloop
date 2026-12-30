@@ -132,3 +132,18 @@ List-price cap for this round $15, with about $9.4 used on development. The seco
 ## Two rivals added to the first final test
 They are made stronger, the loop is not touched: the best simple rival may use the loop's five calls and is told the name of the top module,
 and the same rival also runs on the 46 tasks with hidden tests.
+
+## Notes and result, added after the second final run
+- The run cost $4.78, not $4.20. The limit did not stop it, because the review calls ran on a copy of the model object and
+  were not counted. Fixed. The round stays under $15 ($14.92).
+- "I read the 20 failures" above is too strong. I read the failed check of all 20 and only a few tasks in full.
+- All 90 development tasks, finished after the freeze: 46 trusted, 43 right. All: 70 right.
+- **Result: not a win.** 80 designs passed the visible half, 65 of them were right (81%). The method trusted 31, and 26 were right
+  (84%). The gain is 3 points, range -9 to 14. The review, at the same count, had 30 right (97%), so it did better than my method.
+  The second opinion is not part of SiliconLoop. Its code stays in `scripts/run_trust.py` so the numbers can be checked.
+- The review result was not my hypothesis. It needs new tasks before anyone relies on it.
+- Loop against asking again with the tests, both up to five calls, on the 84 tasks: 65 and 62. Range of the difference -2 to 10 points.
+- Best simple rival on the first final test, with five calls: 165 of 178, $2.44. The loop: 175, $2.04. Difference 6 points,
+  range 2 to 10. So about half of the lead that I first reported came from the tight budget rule.
+- I did not run the strong rival on the 46 tasks. The 84 new tasks answer the same question. The README no longer uses the 46.
+- The loop's rules did not change after the first final test. Its prompts gained the test settings, and it can write several files.

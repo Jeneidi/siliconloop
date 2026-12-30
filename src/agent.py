@@ -30,8 +30,9 @@ class Model:
         self.lock = threading.Lock()
         self.spent = sum(json.loads(p.read_text())["cost"] for p in folder.glob("*.json"))
 
-    def ask(self, prompt: str, sample: str) -> dict:
-        key = hashlib.sha256(f"{self.name}{self.effort}\n{sample}\n{prompt}".encode()).hexdigest()[:32]
+    def ask(self, prompt: str, sample: str, effort: str | None = None) -> dict:
+        effort = effort or self.effort
+        key = hashlib.sha256(f"{self.name}{effort}\n{sample}\n{prompt}".encode()).hexdigest()[:32]
         path = self.folder / f"{key}.json"
         if path.exists():
             return json.loads(path.read_text())
@@ -43,7 +44,7 @@ class Model:
                     done = subprocess.run(
                         ["claude", "-p", "--model", self.name, "--setting-sources", "", "--strict-mcp-config",
                          "--tools", "", "--no-session-persistence", "--system-prompt", SYSTEM, "--output-format", "json",
-                         *(["--effort", self.effort] if self.effort else [])],
+                         "--effort", effort],
                         input=prompt, cwd=empty, capture_output=True, text=True, timeout=480,
                         env={**os.environ, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"})
                     reply = json.loads(done.stdout)
@@ -58,7 +59,7 @@ class Model:
         usage = reply["modelUsage"][self.name]
         saved = {"sample": sample, "text": reply["result"], "cost": usage["costUSD"], "output_tokens": usage["outputTokens"]}
         with self.lock:
-            self.spent += reply["total_cost_usd"]
+            self.spent += usage["costUSD"]
         path.write_text(json.dumps(saved))
         return saved
 
@@ -163,44 +164,6 @@ def solve(model: Model, task: dict, tries: int = 5, tests: bool = True, log: boo
         prompt = repair_prompt(task, attempts, tests, log)
         attempts.append(attempt(model, task, prompt, f"{task['id']}:{'t' if tests_first else ''}repair:{len(attempts)}", waves))
     return attempts
-
-
-def second_opinion(model: Model, task: dict, design: str) -> dict:
-    """Do the tests settle this design? Write a second one apart from it, then look for a place where the two differ.
-
-    trusted is True when both pass the visible tests and print the same outputs under new stimulus."""
-    others = solve(model, task, tests_first=True)
-    result = {"attempts": others, "cost": sum(a["cost"] for a in others), "printed": [], "differences": [], "stimulus": ""}
-    if others[-1]["status"] != "pass" or official_test(task, design, VISIBLE_SEEDS[0], True)["status"] != "pass":
-        return {**result, "trusted": False, "why": "one of the two fails the visible tests"}
-    if others[-1]["design"] == design:
-        return {**result, "trusted": True, "why": "the two designs are the same text"}
-    files = task["harness"]["files"]
-    name = next(n for n, text in files.items() if n.endswith(".py") and "@cocotb.test" in text)
-    reply = model.ask(
-        task_prompt(task).rsplit("\nWrite the complete contents", 1)[0] + test_files(task) +
-        f"\nTwo engineers wrote this design. Both pass the tests above, which cover only part of the description. Write a new version of {name} that shows where the two designs behave differently. "
-        "It drives the parts of the description that the tests above do not reach: every mode, corner value, reset in the middle of work, back to back requests, stalls, aborts, several parameter values if the runner allows it. "
-        "Keep the way the tests above drive reset, clock, handshakes and sampling. Use 4 to 10 separate @cocotb.test() functions. Assert nothing. Never wait without a limit: bound every wait by a number of clock cycles. "
-        "At each point of interest call dut._log.info(f\"PROBE <scenario> cycle <n> inputs <...> outputs <name>={dut.<name>.value} ...\"), at most 40 lines per test. Read only ports, not internal signals. cocotb 2.0. "
-        "Answer with that one file in a single ```python block.", f"{task['id']}:probe")
-    result["cost"] += reply["cost"]
-    blocks = re.findall(r"```(?:python)?\s*\n(.*?)```", reply["text"], re.S)
-    if not blocks:
-        return {**result, "trusted": False, "why": "no stimulus was written"}
-    result["stimulus"] = max(blocks, key=len)
-    probe, runs = {**task, "harness": {"files": {**files, name: result["stimulus"]}}}, []
-    for one in (design, others[-1]["design"]):
-        run = official_test(probe, one, VISIBLE_SEEDS[0])
-        runs.append((run["status"], [line[line.index("PROBE"):][:400] for line in run["log"].splitlines() if "PROBE" in line]))
-    (status_a, lines_a), (status_b, lines_b) = runs
-    result["printed"] = [len(lines_a), len(lines_b)]
-    result["differences"] = [pair for pair in zip(lines_a, lines_b) if pair[0] != pair[1]]
-    if not lines_a and not lines_b:
-        return {**result, "trusted": False, "why": "the stimulus did not run"}
-    if result["differences"] or runs[0] != runs[1]:
-        return {**result, "trusted": False, "why": "the two designs behave differently"}
-    return {**result, "trusted": True, "why": "the two designs printed the same outputs"}
 
 
 def blind(model: Model, task: dict, money: float, tests: bool = False, most: int = 12) -> list[dict]:

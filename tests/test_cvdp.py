@@ -110,11 +110,11 @@ async def test_corner(dut):
 
 def test_second_opinion_finds_what_the_visible_tests_do_not_settle():
     half = cvdp.hide_half(TASK)
-    doubted = agent.second_opinion(Scripted(GOOD, STIMULUS), half, SATURATES)
+    doubted = run_trust.second_opinion(Scripted(GOOD, STIMULUS), half, SATURATES)
     assert not doubted["trusted"] and "y=11111111" in doubted["differences"][0][0] and "y=00000000" in doubted["differences"][0][1]
-    settled = agent.second_opinion(Scripted(GOOD.replace("8'd1", "1'b1"), STIMULUS), half, GOOD)
+    settled = run_trust.second_opinion(Scripted(GOOD.replace("8'd1", "1'b1"), STIMULUS), half, GOOD)
     assert settled["trusted"] and settled["printed"] == [1, 1]
-    silent = agent.second_opinion(Scripted(GOOD.replace("8'd1", "1'b1"), STIMULUS.replace("PROBE", "")), half, GOOD)
+    silent = run_trust.second_opinion(Scripted(GOOD.replace("8'd1", "1'b1"), STIMULUS.replace("PROBE", "")), half, GOOD)
     assert not silent["trusted"]
 
 
@@ -136,9 +136,16 @@ def test_split_keeps_every_design_on_one_side():
         assert (len(split["dev"]), len(split["final"])) == sizes
 
 
-def test_published_numbers_match_the_saved_run():
-    rows = json.loads(gzip.decompress((cvdp.ROOT / "data/cvdp/final.json.gz").read_bytes()))["rows"]
-    passed = {arm: sum(row["arms"][arm]["passed"] for row in rows) for arm in ("one", "old", "blind", "tests_blind", "loop")}
-    assert (len(rows), passed) == (178, {"one": 98, "old": 136, "blind": 117, "tests_blind": 154, "loop": 175})
+def test_published_numbers_match_the_saved_runs():
+    read = lambda name: json.loads(gzip.decompress((cvdp.ROOT / "data/cvdp" / name).read_bytes()))
+    rows = read("final.json.gz")["rows"]
+    arms = ("one", "old", "blind", "tests_blind", "tests_blind_5", "loop")
+    passed = {arm: sum(row["arms"][arm]["passed"] for row in rows) for arm in arms}
+    assert (len(rows), passed) == (178, {"one": 98, "old": 136, "blind": 117, "tests_blind": 154, "tests_blind_5": 165, "loop": 175})
     site = json.loads((cvdp.ROOT / "site/data/cvdp.json").read_text())["rows"]
-    assert all(sum(row[arm] for row in site) == passed[arm] for arm in ("one", "blind", "tests_blind", "loop"))
+    assert all(sum(row[arm] for row in site) == passed[arm] for arm in ("one", "blind", "tests_blind_5", "loop"))
+    trust = read("trust.json.gz")
+    assert trust["summary"] == json.loads(json.dumps(run_trust.summary(trust["rows"])))
+    assert trust["summary"]["unseen_tests"] == {
+        "loop": 65, "retry_with_tests": 62, "loop_visible": 80, "retry_visible": 75, "loop_minus_retry_95": [-0.0217, 0.1034]}
+    assert [trust["summary"][k] for k in ("trusted", "trusted_right", "right", "pass_visible_tests")] == [31, 26, 65, 80]

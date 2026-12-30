@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SiliconLoop | AI-written chip code, checked by a machine</title>
-  <meta name="description" content="SiliconLoop writes chip code, runs the tests and repairs what fails. On 178 NVIDIA tasks it passed 175. One try passed 98.">
+  <meta name="description" content="SiliconLoop writes chip code, runs the tests and repairs what fails. On 178 NVIDIA tasks it passed 175. Giving the same model the tests and asking again passed 165.">
   <meta name="theme-color" content="#FF7A1A">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23FF7A1A'/%3E%3Cpath d='M9 2v20M15 2v20M2 9h20M2 15h20' stroke='%23111' stroke-width='2'/%3E%3Crect x='5' y='5' width='14' height='14' fill='%23111'/%3E%3C/svg%3E">
@@ -96,7 +96,7 @@
         <span class="line"><span>AI designs</span> <span>a circuit.</span></span>
         <span class="line"><span>We test</span> <span>its answers.</span></span>
       </h1>
-      <p class="lead hero-sub">SiliconLoop writes a circuit from a description, runs your tests, and repairs what fails. On 178 NVIDIA chip design tasks it passed 175. One try passed 98. For the same money, giving Claude the tests and asking again passed 154.</p>
+      <p class="lead hero-sub">SiliconLoop writes a circuit from a description, runs your tests, and repairs what fails. On 178 NVIDIA chip design tasks it passed 175. Giving Claude the same tests and asking again, up to five times like the loop, passed 165.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#try">Watch it fix a mistake</a>
         <a class="btn btn-ghost" href="#results">See the results</a>
@@ -258,16 +258,15 @@ endmodule</pre>
     <section class="section band center" id="results" aria-labelledby="results-title">
       <div class="wrap">
         <h2 id="results-title" class="h2">Repairing from evidence beat asking again.</h2>
-        <p class="lead">All methods used the same model on the same 178 tasks. Asking again could spend at least as much on each task as SiliconLoop did.</p>
+        <p class="lead">All methods used the same model on the same 178 tasks. The best simple method gets the tests and may ask up to five times, the same limit as SiliconLoop.</p>
         <div class="stats">
           <div class="stat"><b>55.1%</b><span>One try (98 of 178)</span></div>
-          <div class="stat"><b>65.7%</b><span>Asked again (117)</span></div>
-          <div class="stat"><b>86.5%</b><span>Given the tests, asked again (154)</span></div>
+          <div class="stat"><b>76.4%</b><span>SiliconLoop in October (136)</span></div>
+          <div class="stat"><b>92.7%</b><span>Given the tests, asked again (165)</span></div>
           <div class="stat"><b>98.3%</b><span>SiliconLoop (175)</span></div>
         </div>
-        <p class="section-note">SiliconLoop passed 21 tasks that the best simple method failed, and lost none to it. That is 12 points more, with a 95% range of 7 to 18.</p>
-        <p class="section-note">Does it only learn the tests? On the 46 tasks with several tests, we hid every second test from it. It still passed the full set on 40 of 46. Asking again passed 29 and one try passed 22.</p>
-        <p class="section-note">Of the 80 first tries that failed, 14 failed because the tests use a name that the description never gives. Without those 14 tasks the scores are 162 of 164 for SiliconLoop and 146 of 164 for the best simple method.</p>
+        <p class="section-note">SiliconLoop is 6 points above the best simple method, with a 95% range of 2 to 10, and it cost less: $2.04 against $2.44.</p>
+        <p class="section-note"><strong>On tests that nobody showed it, there is no clear lead.</strong> On 84 other tasks we hid half of the checks. SiliconLoop then passed the full test set on 65, asking again on 62. It is a tool for people who have good tests.</p>
       </div>
     </section>
 
@@ -275,7 +274,7 @@ endmodule</pre>
         <h2 id="all-title" class="h2">All 178 tasks</h2>
         <p class="lead">Each pin is one task. Straight pins passed. Bent red pins failed.</p>
         <div class="pins"><p id="pins-one-label">One try</p><div id="pins-one" role="img" aria-labelledby="pins-one-label"></div></div>
-        <div class="pins"><p id="pins-tests_blind-label">Given the tests, asked again</p><div id="pins-tests_blind" role="img" aria-labelledby="pins-tests_blind-label"></div></div>
+        <div class="pins"><p id="pins-tests_blind_5-label">Given the tests, asked again</p><div id="pins-tests_blind_5" role="img" aria-labelledby="pins-tests_blind_5-label"></div></div>
         <div class="pins"><p id="pins-loop-label">SiliconLoop</p><div id="pins-loop" role="img" aria-labelledby="pins-loop-label"></div></div>
         <div class="result-table-wrap" tabindex="0" role="region" aria-label="Table of results">
           <table class="result-table" aria-label="Result for each task">
@@ -306,8 +305,8 @@ endmodule</pre>
       <div class="split">
         <div>
           <h2 id="try-title" class="h2">See how Claude fixed a mistake.</h2>
-          <p class="prose">This is the shortest repair of a wrong value in the final run. The first design ran but failed a check. Claude fixed it on the next try.</p>
-          <p id="replay-note" class="hint">Task manchester_enc_0005, recorded on 30 December 2026.</p>
+          <p class="prose">This is the shortest repair of a wrong value in the final run, leaving out descriptions with tables. The first design ran but failed a check. Claude fixed it on the next try.</p>
+          <p id="replay-note" class="hint">Loading the task name</p>
         </div>
       </div>
       <div class="replay-grid" aria-live="polite">
@@ -350,10 +349,11 @@ endmodule</pre>
           <p class="fine-print">One model, one run per task. The tasks are public, so the model may have seen some of them in training. Passing tests is not proof that a circuit is right for every input.</p>
         </div>
         <ol class="steps">
-          <li><div><b>Dataset</b><p>NVIDIA CVDP v1.1.0, public code generation file. 262 of its 302 tasks need only Icarus Verilog. 84 tasks were used to build the method. The other 178, on 120 other designs, were not read or run until the method was fixed.</p></div></li>
-          <li><div><b>Ranges</b><p>SiliconLoop passed 98.3%. That is 43 points above one try (36 to 51), 33 above asking again (25 to 41), 22 above our October version (15 to 29), and 12 above asking again with the tests (7 to 18). These are 95% ranges from 10,000 draws of whole designs, because tasks on one design are related.</p></div></li>
-          <li><div><b>Cost</b><p>At list price: $2.04 for SiliconLoop on all 178 tasks, $2.09 for asking again with the tests, $1.89 for asking again without them and $0.60 for one try. A method stops spending when a task passes.</p></div></li>
-          <li><div><b>Hidden tests</b><p>With every second test hidden, 20 of the 46 designs needed a repair. 18 of those 20 then passed the full set. With all tests shown, the loop passed all 46.</p></div></li>
+          <li><div><b>Dataset</b><p>NVIDIA CVDP v1.1.0, public code generation file. 262 of its 302 tasks need only Icarus Verilog. 84 tasks were used to build the method. The other 178, on 120 other designs, were not read or run until the method was fixed. The five-call limit for the simple method was added after that run.</p></div></li>
+          <li><div><b>Ranges</b><p>SiliconLoop passed 98.3%. That is 43 points above one try (36 to 51), 33 above asking again (25 to 41), 22 above our October version (15 to 29), 12 above asking again with the tests for the same money (7 to 18), and 6 above asking again with the tests up to five times (2 to 10). These are 95% ranges from 10,000 draws of whole designs, because tasks on one design are related.</p></div></li>
+          <li><div><b>Cost</b><p>At list price: $2.04 for SiliconLoop on all 178 tasks, $2.44 for asking again with the tests up to five times, $1.89 for asking again without them and $0.60 for one try. A method stops spending when a task passes.</p></div></li>
+          <li><div><b>Hidden checks</b><p>84 tasks on 58 designs from two other CVDP files, 37 of them inside real open source projects. With half of the checks hidden, SiliconLoop passed the visible half on 80 and everything on 65. Asking again passed 75 and 62. The 95% range of the difference is -2 to 10 points.</p></div></li>
+          <li><div><b>What failed</b><p>We tried to mark the designs that can be trusted by comparing each one with a second, separate design. On those tasks 26 of the 31 marked designs were right, no better than all designs together (65 of 80). A plain review by the same model did better, 30 of 31. That needs its own test before we use it.</p></div></li>
           <li><div><b>Parts removed</b><p>On the 84 development tasks the full loop passed 82. Without the test files in the repair it passed 70, and without the log and the signal table 76. Without only the signal table it still passed 82, so that table did not help here.</p></div></li>
           <li><div><b>Earlier test</b><p>On 60 VerilogEval problems, the first version passed 56, asking again 48 and one try 41. One coding rule explained 13 of the 15 extra passes. <a href="data/comparison.json">Those results</a> are still here.</p></div></li>
           <li><div><b>Recorded results</b><p><a href="data/cvdp.json">Results for each task</a>. The GitHub project also has every design that was written.</p></div></li>
@@ -387,14 +387,34 @@ endmodule</pre>
         return mark;
       };
       const kinds = { cid002: "Complete a design", cid003: "Write from a description", cid004: "Change a design", cid016: "Fix a bug" };
+      // The descriptions use a little Markdown: headings, bold text, names in backticks and code fences.
+      const renderText = (node, text) => {
+        node.replaceChildren();
+        let from = 0;
+        for (const found of text.matchAll(/^```\w*\n|^#+ (.+)$|\*\*(.+?)\*\*|`([^`\n]+)`/gm)) {
+          node.append(text.slice(from, found.index));
+          const strong = found[1] || found[2];
+          if (strong || found[3]) {
+            const part = document.createElement(strong ? "strong" : "code");
+            part.textContent = (strong || found[3]).replaceAll("`", "");
+            node.append(part);
+          }
+          from = found.index + found[0].length;
+        }
+        node.append(text.slice(from));
+      };
       const renderReplay = (replay) => {
-        setText("demo-spec", replay.prompt.trim());
+        renderText(byId("demo-spec"), replay.prompt.trim());
+        setText("replay-note", `Task ${replay.id.replace("cvdp_copilot_", "")}, recorded on 30 December 2026.`);
         byId("first-status").replaceChildren(stamp(false));
         setText("first-candidate", replay.first);
         setText("demo-feedback", replay.evidence);
         byId("second-status").replaceChildren(stamp(true));
         setText("second-candidate", replay.second);
       };
+      const pins = (passed) => passed.map((good) => good
+        ? '<svg viewBox="0 0 20 74"><path d="M10 0V74"/></svg>'
+        : '<svg viewBox="0 0 20 74"><path class="bent" d="M10 0V26L3 44L15 56"/></svg>').join("");
       const renderTable = (rows) => {
         const body = byId("results-body");
         body.replaceChildren();
@@ -405,19 +425,17 @@ endmodule</pre>
             cell.textContent = value;
             tr.append(cell);
           });
-          for (const key of ["one", "tests_blind", "loop"]) {
+          for (const key of ["one", "tests_blind_5", "loop"]) {
             const cell = document.createElement("td");
             cell.append(row[key] ? "Passed" : stamp(false));
             tr.append(cell);
           }
           body.append(tr);
         }
-        for (const [key, label] of [["one", "One try"], ["tests_blind", "Given the tests, asked again"], ["loop", "SiliconLoop"]]) {
+        for (const [key, label] of [["one", "One try"], ["tests_blind_5", "Given the tests, asked again"], ["loop", "SiliconLoop"]]) {
           const good = rows.filter((row) => row[key]).length;
           setText(`pins-${key}-label`, `${label}: ${good} of ${rows.length} passed`);
-          byId(`pins-${key}`).innerHTML = rows.map((row) => row[key]
-            ? '<svg viewBox="0 0 20 74"><path d="M10 0V74"/></svg>'
-            : '<svg viewBox="0 0 20 74"><path class="bent" d="M10 0V26L3 44L15 56"/></svg>').join("");
+          byId(`pins-${key}`).innerHTML = pins(rows.map((row) => row[key]));
         }
         byId("show-all").hidden = rows.length <= 12;
       };

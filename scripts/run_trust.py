@@ -5,7 +5,6 @@ Three signals on the same designs: the visible tests alone, a second opinion, an
 from __future__ import annotations
 
 import argparse
-import copy
 import gzip
 import json
 import random
@@ -19,19 +18,55 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 
-from agent import Model, blind, second_opinion, solve, task_prompt, test_files
+from agent import VISIBLE_SEEDS, Model, blind, solve, task_prompt, test_files
 from cvdp import design_of, hide_half, load_tasks, official_test
-from run_cvdp import DATA, SCORING_SEEDS
+from run_cvdp import DATA, SCORING_SEEDS, interval
 
 FILES = {"cvdp_copilot": "cvdp_v1.1.0_nonagentic_code_generation_no_commercial.jsonl",
          "cvdp_agentic_heavy": "cvdp_v1.1.0_agentic_heavy_code_generation_no_commercial.jsonl",
          "cvdp_agentic": "cvdp_v1.1.0_agentic_code_generation_no_commercial.jsonl"}
 
 
+def second_opinion(model: Model, task: dict, design: str) -> dict:
+    """Do the tests settle this design? Write a second one apart from it, then look for a place where the two differ.
+
+    trusted is True when both pass the visible tests and print the same outputs under new stimulus."""
+    others = solve(model, task, tests_first=True)
+    result = {"attempts": others, "cost": sum(a["cost"] for a in others), "printed": [], "differences": [], "stimulus": ""}
+    if others[-1]["status"] != "pass" or official_test(task, design, VISIBLE_SEEDS[0], True)["status"] != "pass":
+        return {**result, "trusted": False, "why": "one of the two fails the visible tests"}
+    if others[-1]["design"] == design:
+        return {**result, "trusted": True, "why": "the two designs are the same text"}
+    files = task["harness"]["files"]
+    name = next(n for n, text in files.items() if n.endswith(".py") and "@cocotb.test" in text)
+    reply = model.ask(
+        task_prompt(task).rsplit("\nWrite the complete contents", 1)[0] + test_files(task) +
+        f"\nTwo engineers wrote this design. Both pass the tests above, which cover only part of the description. Write a new version of {name} that shows where the two designs behave differently. "
+        "It drives the parts of the description that the tests above do not reach: every mode, corner value, reset in the middle of work, back to back requests, stalls, aborts, several parameter values if the runner allows it. "
+        "Keep the way the tests above drive reset, clock, handshakes and sampling. Use 4 to 10 separate @cocotb.test() functions. Assert nothing. Never wait without a limit: bound every wait by a number of clock cycles. "
+        "At each point of interest call dut._log.info(f\"PROBE <scenario> cycle <n> inputs <...> outputs <name>={dut.<name>.value} ...\"), at most 40 lines per test. Read only ports, not internal signals. cocotb 2.0. "
+        "Answer with that one file in a single ```python block.", f"{task['id']}:probe")
+    result["cost"] += reply["cost"]
+    blocks = re.findall(r"```(?:python)?\s*\n(.*?)```", reply["text"], re.S)
+    if not blocks:
+        return {**result, "trusted": False, "why": "no stimulus was written"}
+    result["stimulus"] = max(blocks, key=len)
+    probe, runs = {**task, "harness": {"files": {**files, name: result["stimulus"]}}}, []
+    for one in (design, others[-1]["design"]):
+        run = official_test(probe, one, VISIBLE_SEEDS[0])
+        runs.append((run["status"], [line[line.index("PROBE"):][:400] for line in run["log"].splitlines() if "PROBE" in line]))
+    (status_a, lines_a), (status_b, lines_b) = runs
+    result["printed"] = [len(lines_a), len(lines_b)]
+    result["differences"] = [pair for pair in zip(lines_a, lines_b) if pair[0] != pair[1]]
+    if not lines_a and not lines_b:
+        return {**result, "trusted": False, "why": "the stimulus did not run"}
+    if result["differences"] or runs[0] != runs[1]:
+        return {**result, "trusted": False, "why": "the two designs behave differently"}
+    return {**result, "trusted": True, "why": "the two designs printed the same outputs"}
+
+
 def review(model: Model, task: dict, design: str) -> dict:
     """The simple rival: the same model reads everything, thinks harder, and says how sure it is."""
-    model = copy.copy(model)
-    model.effort = "medium"
     reply = model.ask(
         task_prompt(task).rsplit("\nWrite the complete contents", 1)[0] + test_files(task) +
         f"\nThis design passes the tests above:\n```systemverilog\n{design}```\n\n"
@@ -39,7 +74,7 @@ def review(model: Model, task: dict, design: str) -> dict:
         "values and exact cycles. Check the design against the description one requirement at a time: names, reset values, "
         "latency, corner values, every mode, every parameter value. Look also for points that the description leaves open, "
         "where the author may expect something else. Then say how likely it is that the design passes every hidden test. "
-        "Finish with one line: PROBABILITY: <0 to 100>", f"{task['id']}:review")
+        "Finish with one line: PROBABILITY: <0 to 100>", f"{task['id']}:review", effort="medium")
     found = re.findall(r"PROBABILITY:\W*(\d+)", reply["text"])
     return {"score": int(found[-1]) if found else 50, "cost": reply["cost"], "text": reply["text"]}
 
@@ -64,7 +99,7 @@ def run_task(model: Model, task: dict, out: Path) -> dict | None:
     retries = blind(model, half, money=0, tests=True)  # The first call is the second opinion's first call too.
     while retries[-1]["status"] != "pass" and len(retries) < 5:
         retries = blind(model, half, money=99, tests=True, most=5)
-    row["retry"] = {"design": retries[-1]["design"], "calls": len(retries), "cost": sum(a["cost"] for a in retries)}
+    row["retry"] = {"design": retries[-1]["design"], "visible": retries[-1]["status"], "calls": len(retries), "cost": sum(a["cost"] for a in retries)}
     passes = lambda text: [official_test(task, text, seed)["status"] for seed in SCORING_SEEDS]
     row["scores"], row["retry"]["scores"] = passes(design), passes(retries[-1]["design"])
     row["right"], row["retry"]["right"] = set(row["scores"]) == {"pass"}, set(row["retry"]["scores"]) == {"pass"}
@@ -122,7 +157,10 @@ def summary(rows: list[dict], draws: int = 10_000) -> dict:
         "passed_first_time": {"n": len(first), "right": sum(r["right"] for r in first)},
         "cost_usd": {"loop": cost(r["loop_cost"] for r in rows), "second_opinion": cost(r["opinion"]["cost"] for r in done),
                      "review": cost(r["review"]["cost"] for r in done), "retry": cost(r["retry"]["cost"] for r in rows)},
-        "unseen_tests": {"loop": sum(r["right"] for r in rows), "retry_with_tests": sum(r["retry"]["right"] for r in rows)}}
+        "unseen_tests": {"loop": sum(r["right"] for r in rows), "retry_with_tests": sum(r["retry"]["right"] for r in rows),
+                         "loop_visible": len(done), "retry_visible": sum(r["retry"]["visible"] == "pass" for r in rows),
+                         "loop_minus_retry_95": interval([{"design": r["design"], "arms": {
+                             "loop": {"passed": r["right"]}, "retry": {"passed": r["retry"]["right"]}}} for r in rows], "loop", "retry")}}
 
 
 def recheck(folder: Path) -> None:

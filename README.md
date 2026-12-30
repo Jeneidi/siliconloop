@@ -2,7 +2,9 @@
 
 An agent that writes a circuit from a description, runs your tests, and repairs what fails. Each repair sees the test files and what happened around the first failed check.
 
-**On 178 NVIDIA chip design tasks it passed 175 (98%). One try passed 98 (55%). The best simple method, for the same money, passed 154 (87%).**
+**When it may read and run your tests, it passed 175 of 178 NVIDIA chip design tasks (98%). Giving the same model the same tests and asking again, up to five times like the loop, passed 165. The version from October passed 136.**
+
+**On tests that nobody showed it, it has no clear lead: 65 of 84 against 62.** So use it when you have good tests. It does not replace them.
 
 Live demo: https://siliconloop.mjeneidi.com
 
@@ -16,14 +18,36 @@ The tasks come from [NVIDIA CVDP](https://github.com/NVlabs/cvdp_benchmark): wri
 | Ask again until it passes | 117 (65.7%) | $1.89 | 33 points (25 to 41) |
 | SiliconLoop, October version | 136 (76.4%) | $1.13 | 22 points (15 to 29) |
 | One try with the test files in the prompt | 149 (83.7%) | $1.35 | 15 points (9 to 21) |
-| Same prompt, ask again until it passes | 154 (86.5%) | $2.09 | **12 points (7 to 18)** |
+| Same prompt, ask again, same money as the loop | 154 (86.5%) | $2.09 | 12 points (7 to 18) |
+| Same prompt, ask again, up to five calls (best simple method) | 165 (92.7%) | $2.44 | **6 points (2 to 10)** |
 | **SiliconLoop** | **175 (98.3%)** | **$2.04** | |
 
-Both "ask again" methods could spend on each task at least what SiliconLoop spent there. They stop when a task passes.
+The first "ask again" rows could spend on each task at least what SiliconLoop spent there. That is a tight limit: five of the 24 tasks that the best one lost got a single call. So I added the row with up to five calls, the loop's own limit. Its extra calls also name the top module, which the first prompts did not. It gained 11 tasks and stopped at 165. SiliconLoop still passes 10 more, for less money.
 
-**Does it only fit the tests it sees?** On the 46 tasks with two or more tests, I deleted every second test from what the loop sees and runs. The full set still decided the score. The loop passed 40 of 46, asking again 29, one try 22. Of the 20 designs it repaired, 18 also passed the hidden tests. With all tests visible it passed 46.
+## On tests it has not seen
 
-**Missing names.** 14 of the 80 failed first tries failed because the tests use a name that the description never gives. Without those 14 tasks the loop passes 162 of 164 and the best simple method 146. I looked at this split after the run.
+Passing tests you can read is easier than being right. For a second test I took 84 new tasks from two other CVDP files, 37 of them inside real open source projects. I hid half of the checks from every method. The full test set decided.
+
+| Method | Passed the visible half | Passed everything | List cost |
+| --- | ---: | ---: | ---: |
+| Tests in the prompt, ask again, up to five calls | 75 of 84 | 62 (74%) | $1.44 |
+| **SiliconLoop**, up to five calls | 80 of 84 | 65 (77%) | $1.42 |
+
+The difference is 3.6 points, with a 95% range of -2 to 10. That is a tie. Some hidden checks test what neither the description nor the visible tests settle, such as the name of an inner signal or the exact cycle of a value. A repair loop has nothing to repair there, because everything it can run passes.
+
+**What I tried, and it failed.** I wanted SiliconLoop to say which finished designs you can trust. It wrote a second design on its own, wrote new input signals, and compared the two circuits. On the development tasks the designs it trusted were right 43 times of 46. On the final tasks they were not better than the rest:
+
+| Of the 80 designs that passed the visible half | Right |
+| --- | ---: |
+| All of them | 65 of 80 (81%) |
+| The 31 that the second design confirmed | 26 of 31 (84%) |
+| The 31 that the same model rated highest in a plain review | 30 of 31 (97%) |
+
+The plain review was the simple rival and it won, for a third of the cost. That is a lead for the next version, not a result: I did not plan to test it, and it needs new tasks. SiliconLoop itself uses neither.
+
+## More detail on the first test
+
+**Missing names.** 14 of the 80 failed first tries failed because the tests use a name that the description never gives. Without those 14 tasks the loop passes 162 of 164 and the best simple method 153. I looked at this split after the run.
 
 **What matters.** I removed one part of the repair prompt at a time, on the 84 development tasks. The full loop passes 82.
 
@@ -35,7 +59,7 @@ Both "ask again" methods could spend on each task at least what SiliconLoop spen
 
 So the test files and the log do the work. The waveform table did not help here. It stays because it was part of the method that I fixed before the final run.
 
-The method, the rivals and the measure were written down in [PLAN.md](PLAN.md) and committed before the final run. The 84 tasks used to build the method are on other designs.
+For both tests the method, the rivals and the measure were written down in [PLAN.md](PLAN.md) and committed before the final run. The row with five calls was added later. The tasks used to build the methods are on other designs.
 
 ## How it works
 
@@ -51,8 +75,9 @@ The October version pasted the first 6,000 characters of the raw log. On these t
 | --- | --- |
 | `src/agent.py` | Prompts, evidence, the loop and the blind retries |
 | `src/cvdp.py` | Runs a task's own tests in a scratch folder, reads the waveform, hides half of the tests |
-| `scripts/run_cvdp.py` | All methods on one split, with ranges |
-| `data/cvdp/final.json.gz` | Every design, verdict and cost from the final run |
+| `scripts/run_cvdp.py` | The first test: all methods on one split, with ranges |
+| `scripts/run_trust.py` | The second test, with half of the checks hidden |
+| `data/cvdp/final.json.gz`, `trust.json.gz` | Every final design, verdict and cost |
 | `data/cvdp/parts.json` | Results with one part removed |
 
 ## How to run
@@ -72,14 +97,17 @@ The tests need no model and no download. To run the saved designs again, also wi
 .venv/bin/python scripts/run_cvdp.py --recheck
 ```
 
-I did this on 30 December 2026 for SiliconLoop and the best simple method. All 712 verdicts were the same as in the final run.
+I did this on 30 December 2026 for SiliconLoop and for asking again with the same money. All 712 verdicts were the same as in the final run. For the second test, `download_cvdp.py --agent` fetches 1.3 GB of real projects, and `run_trust.py --recheck` runs those designs again.
 
 To repeat the experiment, sign in to the Claude Code CLI. The final split makes about 1,000 calls and took several hours at four calls at a time. It costs about $6 at list price, and it can resume.
 
 ```bash
 .venv/bin/python scripts/run_cvdp.py --split final --out data/cvdp/runs/again
 .venv/bin/python scripts/run_cvdp.py --split dev --ablate --out data/cvdp/runs/parts
+.venv/bin/python scripts/run_trust.py --split final --out data/cvdp/runs/trust
 ```
+
+The code now also shows the model the two test settings that name the top module and the files, and it can write several files. The first test ran before that, at commit `c533a48`. The second test ran with it.
 
 On macOS the tests run in a sandbox: no network, no writes outside a scratch folder. On Linux there is no sandbox, so use a container for designs you do not trust.
 
@@ -89,11 +117,11 @@ To see the site: `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`
 
 - One model at low effort, one run per task. The ranges cover the choice of tasks, not a second run of the model.
 - The loop reads the tests. This is not the official CVDP setting, where the model sees only the description. Do not compare 98% with the CVDP leaderboard.
-- Many tests use fixed inputs, so new seeds change nothing for them. The hidden-test check above is the stronger one.
+- Many tests use fixed inputs, so new seeds change nothing for them. The test with hidden checks is the stronger one.
 - When the description and the tests disagree, the loop follows the tests. In some repairs the code says so in a comment. A wrong test gives a wrong circuit.
 - Passing tests does not prove a circuit right for every input. Nothing here checks area, timing or synthesis.
 - The tasks are public, so the model may have seen some of them in training. All methods use the same model.
-- 40 of the 302 public tasks need Verilator or Yosys and are left out.
+- Tasks that need Verilator or Yosys are left out: 40 of 302 in the first file.
 
 ## The earlier test
 
@@ -101,8 +129,8 @@ The first version ran on 60 [VerilogEval](https://github.com/NVlabs/verilog-eval
 
 ## Data and licences
 
-- CVDP v1.1.0 by NVIDIA: text under CC BY 4.0, code under Apache 2.0, with parts from other open source projects listed in its [NOTICE](https://huggingface.co/datasets/nvidia/cvdp-benchmark-dataset/blob/main/NOTICE). The dataset is downloaded, not copied here. `final.json.gz` holds designs that the model wrote for these tasks, and some change code from the dataset. `site/data/cvdp.json` quotes one task.
+- CVDP v1.1.0 by NVIDIA: text under CC BY 4.0, code under Apache 2.0, with parts from other open source projects listed in its [NOTICE](https://huggingface.co/datasets/nvidia/cvdp-benchmark-dataset/blob/main/NOTICE). The dataset is downloaded, not copied here. The two `.json.gz` files hold designs that the model wrote for these tasks, and some change code from the dataset or from the projects in it. `site/data/cvdp.json` quotes one task.
 - VerilogEval by NVlabs: MIT.
 - SiliconLoop: MIT.
 
-Built by Mohammad Jeneidi. Final run: 30 December 2026.
+Built by Mohammad Jeneidi. Final runs: 30 December 2026.

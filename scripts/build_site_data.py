@@ -9,7 +9,7 @@ from run_cvdp import DATA, ROOT, summary
 from agent import failed_check
 from cvdp import load_tasks, official_test, targets
 
-ARMS = ("one", "blind", "tests_blind", "loop")
+ARMS = ("one", "blind", "tests_blind", "tests_blind_5", "loop")
 
 
 def main() -> None:
@@ -19,6 +19,8 @@ def main() -> None:
              ["wrong_output", "pass"] and r["arms"]["loop"]["attempts"][0]["check"].startswith("AssertionError")]
     tasks = {t["id"]: t for t in load_tasks(DATA / "cvdp_v1.1.0_nonagentic_code_generation_no_commercial.jsonl",
                                             [r["id"] for r in fixed])}
+
+    fixed = [r for r in fixed if not re.search(r"^\s*\|", tasks[r["id"]]["input"]["prompt"], re.M)]  # The page draws no tables.
 
     def size(row):  # The shortest repair of a wrong value, chosen by length alone.
         return len(tasks[row["id"]]["input"]["prompt"]) + sum(len(a["design"]) for a in row["arms"]["loop"]["attempts"])

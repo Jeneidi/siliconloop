@@ -20,7 +20,7 @@ from cvdp import design_of, hide_half, load_tasks, official_test, targets
 from run_experiment import prompt_for_retry
 
 DATA = ROOT / "data/cvdp"
-SCORING_SEEDS = (101, 102)  # The loop only ever sees seed 1.
+SCORING_SEEDS = (101, 102)  # The loop only ever sees seeds 1 and 2.
 
 
 def old_loop(model: Model, task: dict, first: dict, retries: int = 2) -> list[dict]:
@@ -95,7 +95,7 @@ def summary(rows: list[dict]) -> dict:
     half = [row for row in rows if "half_loop" in row["arms"]]
     result = {}
     plan = (("all", rows, "loop", ("one", "old", "blind", "tests_one", "tests_blind", "tests_blind_5", "loop")),
-            ("half_hidden", half, "half_loop", ("one", "half_blind", "half_tests_blind", "half_tests_blind_5", "half_loop")))
+            ("half_hidden", half, "half_loop", ("one", "half_blind", "half_loop")))
     plan = tuple((name, chosen, new, [arm for arm in arms if chosen and arm in chosen[0]["arms"]]) for name, chosen, new, arms in plan)
     if "no_tests" in rows[0]["arms"]:
         plan = (("parts_removed", rows, "loop", tuple(rows[0]["arms"])),)
@@ -110,46 +110,32 @@ def summary(rows: list[dict]) -> dict:
     return result
 
 
-def stronger_rivals(model: Model, data: Path, out: Path) -> None:
-    """Added after the final run: the best simple rival with the loop's limit of five calls, and with half of the tests.
+def five_calls(model: Model, data: Path) -> None:
+    """Added after the final run: the best simple rival with the loop's limit of five calls, not its budget.
 
-    The saved replies stay. A rival that had not passed gets the calls it was missing, now with the name of the top module too."""
+    Saved replies stay. A task it had not passed gets the calls it was missing, now with the name of the top module too.
+    Cheapest tasks first. If the money ends, the rest counts as passed for the rival."""
     saved = json.loads(gzip.decompress((DATA / "final.json.gz").read_bytes()))
-    tasks = {t["id"]: t for t in load_tasks(data, [r["id"] for r in saved["rows"]])}
-    brief = lambda attempts: [{k: a[k] for k in ("status", "check", "cost", "design")} for a in attempts]
-
-    def arm(task, attempts, seen=None):
-        design = attempts[-1]["design"]
-        scores = seen or [official_test(task, design, seed)["status"] for seed in SCORING_SEEDS]
-        return {"passed": set(scores) == {"pass"}, "scores": scores, "cost": round(sum(a["cost"] for a in attempts), 6),
-                "attempts": brief(attempts)}
-
-    def one(row):
-        path, task, arms = out / f"{row['id']}.json", tasks[row["id"]], row["arms"]
-        if path.exists():
-            return json.loads(path.read_text())
-        old = arms["tests_blind"]
-        prompt = lambda t: task_prompt(t) + test_files(t) + "\nThe file must pass these tests."
-        tries = [dict(a) for a in old["attempts"]]
-        while tries[-1]["status"] != "pass" and len(tries) < 5:
-            tries.append(attempt(model, task, prompt(task), f"{task['id']}:tests:{len(tries)}"))
-        new = {"tests_blind_5": arm(task, tries, old["scores"] if len(tries) == len(old["attempts"]) else None)}
-        if "half_loop" in arms:
-            half, money, tries, equal = hide_half(task), arms["half_loop"]["cost"], [], None
-            while not tries or (tries[-1]["status"] != "pass" and (len(tries) < 5 or not equal) and len(tries) < 12):
-                tries.append(attempt(model, half, prompt(half), f"{task['id']}:tests:{len(tries)}"))
-                if not equal and (tries[-1]["status"] == "pass" or sum(a["cost"] for a in tries) >= money):
-                    equal = len(tries)
-            new["half_tests_blind"] = arm(task, tries[:equal])
-            new["half_tests_blind_5"] = arm(task, tries[:5])
-        path.write_text(json.dumps(new))
-        print(row["id"], {k: v["passed"] for k, v in new.items()}, flush=True)
-        return new
-
-    with ThreadPoolExecutor(6) as pool:
-        for row, new in zip(saved["rows"], pool.map(one, saved["rows"])):
-            row["arms"].update(new)
-    saved["summary"] = summary(saved["rows"])
+    rows = saved["rows"]
+    tasks = {t["id"]: t for t in load_tasks(data, [r["id"] for r in rows])}
+    price = lambda row: (cell := row["arms"]["tests_blind"])["cost"] / len(cell["attempts"]) * (5 - len(cell["attempts"]))
+    for row in sorted(rows, key=price):
+        old, task = row["arms"]["tests_blind"], tasks[row["id"]]
+        tries, scores, assumed = list(old["attempts"]), old["scores"], False
+        prompt = task_prompt(task) + test_files(task) + "\nThe file must pass these tests."
+        try:
+            while tries[-1]["status"] != "pass" and len(tries) < 5:
+                one = attempt(model, task, prompt, f"{task['id']}:tests:{len(tries)}")
+                tries.append({k: one[k] for k in ("status", "check", "cost", "design")})
+                scores = [official_test(task, one["design"], seed)["status"] for seed in SCORING_SEEDS]
+        except RuntimeError as error:
+            print(row["id"], error)
+            assumed = True
+        row["arms"]["tests_blind_5"] = {"passed": assumed or set(scores) == {"pass"}, "assumed": assumed, "scores": scores,
+                                        "cost": round(sum(a["cost"] for a in tries), 6), "attempts": tries}
+        if len(tries) > len(old["attempts"]) or assumed:
+            print(row["id"], len(tries), scores, "assumed" if assumed else "", round(model.spent, 3), flush=True)
+    saved["summary"] = summary(rows)
     (DATA / "final.json.gz").write_bytes(gzip.compress(json.dumps(saved).encode(), mtime=0))
     print(json.dumps(saved["summary"], indent=1))
 
@@ -182,7 +168,7 @@ def main() -> None:
     parser.add_argument("--cap", type=float, default=15, help="Stop at this listed cost in USD")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--ablate", action="store_true", help="Remove one part of the loop at a time")
-    parser.add_argument("--rivals", action="store_true", help="Add the stronger rivals to the saved final run")
+    parser.add_argument("--five-calls", action="store_true", help="Give the best simple rival of the saved final run five calls")
     parser.add_argument("--recheck", action="store_true", help="Run the saved designs again without a model")
     args = parser.parse_args()
     if args.recheck:
@@ -192,8 +178,8 @@ def main() -> None:
     ids = json.loads((DATA / "split.json").read_text())[args.split][:args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
     model = Model(args.out / "replies", args.cap)
-    if args.rivals:
-        return stronger_rivals(model, args.data, args.out)
+    if args.five_calls:
+        return five_calls(model, args.data)
     def run(model, task, out):
         try:
             return (ablate if args.ablate else run_task)(model, task, out)
