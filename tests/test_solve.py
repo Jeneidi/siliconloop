@@ -81,3 +81,23 @@ def test_the_shipped_example(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(solve.shutil, "which", lambda name: find(name) or name)
     assert solve.main(["--spec", str(example / "spec.md"), "--tests", str(example / "tests"), "--top", "fifo",
                        "--out", str(tmp_path / "fifo.sv")]) == 0
+
+
+def test_a_link_to_a_private_file_is_refused(user, capsys):
+    (user.folder / "private.txt").write_text("do not send this")
+    (user.folder / "tests/helper.py").symlink_to(user.folder / "private.txt")
+    code, model = user(GOOD)
+    assert code == 2 and not model.prompts and "is a link" in capsys.readouterr().err
+    (user.folder / "tests/helper.py").unlink()
+    (user.folder / "spec.md").unlink()
+    (user.folder / "spec.md").symlink_to(user.folder / "private.txt")
+    code, model = user(GOOD)
+    assert code == 2 and not model.prompts
+
+
+def test_without_a_sandbox_nothing_runs(user, capsys, monkeypatch):
+    monkeypatch.setattr("cvdp.sys.platform", "linux")
+    monkeypatch.delenv("SILICONLOOP_IN_CONTAINER", raising=False)
+    monkeypatch.setattr("cvdp._seen", {})
+    code, model = user(GOOD)
+    assert code == 2 and not model.prompts and "SILICONLOOP_IN_CONTAINER=1" in capsys.readouterr().err

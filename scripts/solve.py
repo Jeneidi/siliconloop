@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src")]
 
 from agent import Model, printable, solve, test_files
-from cvdp import official_test
+from cvdp import NoSandbox, official_test
 
 CHECK_SEEDS = (101, 102)  # The loop only ever sees seeds 1 and 2.
 SHOWN = 40_000  # Characters of test code that fit in the prompt.
@@ -40,6 +40,8 @@ class BadInput(Exception):
 
 
 def read(path: Path) -> str:
+    if path.is_symlink():  # What we read goes to Claude, so a link must not bring in a private file.
+        raise BadInput(f"{path} is a link. Put the file itself there.")
     try:
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
@@ -163,11 +165,9 @@ def main(argv: list[str] | None = None) -> int:
         check_tests(task, args.top)
         if len(test_files(task, 10**9)) > SHOWN:
             print(f"Note: Claude sees only the first {SHOWN:,} characters of your tests. All of them still run.")
-    except BadInput as error:
+    except (BadInput, NoSandbox) as error:
         print(printable(error), file=sys.stderr)
         return 2
-    if sys.platform != "darwin":
-        print("Note: there is no sandbox on this system. Use a container if you do not trust the tests or the design.")
     with tempfile.TemporaryDirectory(prefix="siliconloop-replies-") as replies:
         return 0 if run(Model(Path(replies), args.cap, patience=3), task, args.out) else 1
 

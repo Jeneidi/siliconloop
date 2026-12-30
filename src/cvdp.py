@@ -166,13 +166,24 @@ def _functions_that_check(files: dict) -> set[str]:
     return found
 
 
-def _sandbox(root: Path, tree: Path | None) -> list[str]:
-    """No network, no writes outside the scratch folder, no reads of the home folder. macOS only."""
+class NoSandbox(RuntimeError):
+    pass
+
+
+def _sandbox(root: Path, tree: Path | None = None) -> list[str]:
+    """No network, no writes outside the scratch folder, no reads of the home folder or the Keychain.
+
+    Only macOS has this sandbox. Elsewhere nothing runs until you say that you are in a container."""
     if sys.platform != "darwin":
+        if os.environ.get("SILICONLOOP_IN_CONTAINER") != "1":
+            raise NoSandbox("There is no sandbox on this system, and this runs code from a model and from the tests. "
+                            "Start it in a container without your files and keys, and set SILICONLOOP_IN_CONTAINER=1.")
         return []
     readable = " ".join(f'(subpath "{p}")' for p in {VENV, Path(sys.base_prefix), Path(sys.base_prefix).resolve(),
                                                          Path(sys.executable).resolve().parents[1]} | ({tree.resolve()} if tree else set()))
-    profile = (f'(version 1)(allow default)(deny network*)(deny file-write*)'
+    profile = (f'(version 1)(allow default)(deny network*)(deny lsopen)(deny appleevent-send)(deny job-creation)(deny file-write*)'
+               f'(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))'
+               f'(deny file-read* (subpath "/Library/Keychains"))'
                f'(allow file-write* (subpath "{root}") (literal "/dev/null") (literal "/dev/tty"))'
                f'(deny file-read* (subpath "/Users"))(allow file-read-metadata (subpath "/Users"))(allow file-read* {readable})')
     return ["/usr/bin/sandbox-exec", "-p", profile]

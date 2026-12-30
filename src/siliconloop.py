@@ -10,6 +10,8 @@ import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from cvdp import _sandbox
+
 
 @dataclass(frozen=True)
 class Problem:
@@ -78,9 +80,10 @@ def judge(problem: Problem, candidate: str, iverilog: str | None = None, timeout
         reference_path.write_text(problem.reference_path.read_text())
         test_path.write_text(patch_icarus13_testbench(problem.test_path.read_text()))
 
-        compile_command = [iverilog, "-g2012", "-o", str(output_path), str(candidate_path), str(reference_path), str(test_path)]
+        boxed, env = _sandbox(scratch_path.resolve()), {"PATH": os.environ.get("PATH", ""), "HOME": scratch, "TMPDIR": scratch}
+        compile_command = [*boxed, iverilog, "-g2012", "-o", str(output_path), str(candidate_path), str(reference_path), str(test_path)]
         try:
-            compiled = subprocess.run(compile_command, capture_output=True, text=True, timeout=timeout_seconds)
+            compiled = subprocess.run(compile_command, env=env, capture_output=True, text=True, timeout=timeout_seconds)
         except subprocess.TimeoutExpired as exc:
             return JudgeResult("timeout", f"Icarus compile timed out after {timeout_seconds}s.\n{exc}")
         compile_output = (compiled.stdout + compiled.stderr).strip()
@@ -88,7 +91,7 @@ def judge(problem: Problem, candidate: str, iverilog: str | None = None, timeout
             return JudgeResult("compile_error", compile_output)
 
         try:
-            simulated = subprocess.run([vvp, str(output_path)], cwd=scratch, capture_output=True, text=True, timeout=timeout_seconds)
+            simulated = subprocess.run([*boxed, vvp, str(output_path)], cwd=scratch, env=env, capture_output=True, text=True, timeout=timeout_seconds)
         except subprocess.TimeoutExpired as exc:
             return JudgeResult("timeout", f"Simulation timed out after {timeout_seconds}s.\n{exc}")
         simulation_output = (simulated.stdout + simulated.stderr).strip()

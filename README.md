@@ -154,7 +154,7 @@ To repeat the experiment, sign in to the Claude Code CLI. The final split makes 
 
 The code now also shows the model the two test settings that name the top module and the files, and it can write several files. The first test ran before that, on the code in the commit "Say random seeds, not random inputs". The second test ran with it, and so did the second run on 63 tasks.
 
-On macOS the tests run in a sandbox: no network, no writes outside a scratch folder, no reading of your home folder. On Linux there is no sandbox, so use a container for designs you do not trust.
+On macOS the tests and the designs run in a sandbox: no network, no writes outside a scratch folder, no reading of your home folder or Keychain. Linux has no such sandbox here, so nothing starts until you set `SILICONLOOP_IN_CONTAINER=1`. Do that only in a container without your files and keys.
 
 To see the site: `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`
 
