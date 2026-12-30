@@ -210,6 +210,21 @@ def official_test(task: dict, design: str, seed: int, waves: bool = False, secon
     return dict(_seen[key])
 
 
+def _inside(root: Path, name: str) -> Path:
+    """Where a task's file goes. A name that leaves the scratch folder is refused."""
+    path = (root / name).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError(f"a task file would leave the scratch folder: {name}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _made(root: Path, pattern: str, *also: Path) -> list[Path]:
+    """Files the tests left behind. A link that points anywhere else is ignored, since we read these outside the sandbox."""
+    real = [(p, p.resolve()) for p in root.rglob(pattern)]
+    return sorted(p for p, target in real if target.is_file() and any(target.is_relative_to(f) for f in (root, *also)))
+
+
 def _run_tests(task: dict, design: str, seed: int, waves: bool, seconds: int) -> dict:
     with SLOTS, tempfile.TemporaryDirectory(prefix="siliconloop-") as scratch:
         root = Path(scratch).resolve()
@@ -217,9 +232,7 @@ def _run_tests(task: dict, design: str, seed: int, waves: bool, seconds: int) ->
         absent = {name: "// not written\n" for name in targets(task) if name not in task["input"]["context"]}
         files = {**task["input"]["context"], **absent, **written}
         for name, text in files.items():
-            path = root / "code" / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            _inside(root, f"code/{name}").write_text(text)
         if tree := task.get("tree"):
             for source in tree.rglob("*"):
                 link = root / "code" / source.relative_to(tree)
@@ -228,9 +241,7 @@ def _run_tests(task: dict, design: str, seed: int, waves: bool, seconds: int) ->
                     link.symlink_to(source.resolve())
         relocate = lambda text: re.sub(r"(?<![\w.}/])/(code|src)(?=[/\s\"':]|$)", lambda m: f"{root}/{m[1]}", text)
         for name, text in task["harness"]["files"].items():
-            path = root / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(relocate(text))
+            _inside(root, name).write_text(relocate(text))
         rundir = root / "code/rundir"
         rundir.mkdir(parents=True, exist_ok=True)
         env = {"PATH": f"{VENV}/bin:{Path(shutil.which('iverilog') or '/').parent}:/usr/bin:/bin", "HOME": str(root),
@@ -247,13 +258,13 @@ def _run_tests(task: dict, design: str, seed: int, waves: bool, seconds: int) ->
             [*_sandbox(root, task.get("tree")), sys.executable, "-c", LAUNCH, str(seed),
              "-p", "no:cacheprovider", "--tb=short", "-s", "-v", "-x", *[f"{root}{t}" for t in tests]], rundir, env, seconds)
         # The build log is a file; the test log is on stdout.
-        logs = [p.read_text(errors="replace")[:20_000] for p in sorted(root.rglob("*.log"))]
+        logs = [p.read_text(errors="replace")[:20_000] for p in _made(root, "*.log", *([task["tree"].resolve()] if task.get("tree") else []))]
         text = "\n".join([*logs, text])
         for path in (root, VENV, Path(sys.base_prefix).resolve()):
             text = text.replace(str(path), "")
         built = any(root.rglob("sim.vvp"))
         failed_at = re.search(r"^\s*([\d.]+)(fs|ps|ns|us|ms|s) WARNING .*?(?:assert|Error|FAILED|failed|Traceback)", text, re.M)
-        dumps = sorted(root.rglob("*.fst"), key=lambda p: p.stat().st_mtime) if waves else []
+        dumps = sorted(_made(root, "*.fst"), key=lambda p: p.stat().st_mtime) if waves else []
         wave = waveform(dumps[-1], failed_at) if dumps else ""
         broken = re.search(r"^.*(?:error|sorry): .*$|syntax error|I give up", text, re.M)
     if code == 0:

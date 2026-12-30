@@ -5,6 +5,7 @@ import agent
 import cvdp
 import run_cvdp
 import run_trust
+import pytest
 
 # A made-up task in the CVDP layout, so the tests need no download and no model.
 RUNNER = """
@@ -50,6 +51,24 @@ def test_verdicts_and_waveform():
     assert wrong["status"] == "wrong_output"
     rows = {line.split()[0]: line.split()[1:] for line in wrong["wave"].splitlines()}
     assert rows["a"][-1] == rows["y"][-1] == "ff"
+
+
+def with_files(files):
+    return {**TASK, "harness": {"files": {**TASK["harness"]["files"], **files}}}
+
+
+def test_a_task_file_cannot_leave_the_scratch_folder(tmp_path):
+    for name in ("../../out.txt", str(tmp_path / "out.txt")):
+        with pytest.raises(ValueError, match="leave the scratch folder"):
+            cvdp.official_test(with_files({name: "x"}), GOOD, 1)
+    assert not (tmp_path / "out.txt").exists()
+
+
+def test_a_log_that_links_to_another_file_is_not_read(tmp_path):
+    (tmp_path / "private.txt").write_text("do not show this")
+    link = f'import os; os.symlink("{tmp_path}/private.txt", "sneaky.log"); open("real.log", "w").write("shown to the model")\n'
+    result = cvdp.official_test(with_files({"src/test_inc.py": link + TESTS}), SATURATES, 1)
+    assert result["status"] == "wrong_output" and "shown to the model" in str(result) and "do not show this" not in str(result)
 
 
 def test_half_written_waveform_is_read(tmp_path):
