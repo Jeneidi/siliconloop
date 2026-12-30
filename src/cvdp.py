@@ -19,6 +19,7 @@ VENV = Path(sys.prefix)
 NOISE = re.compile(r"^\s*(?:-\.--ns INFO|0\.00ns INFO\s+cocotb\.regression|rootdir|plugins|platform|cachedir|collect|={3,}|-{3,}|INFO: Running|VCD info|FST info)|site-packages|DeprecationWarning")
 
 
+_seen: dict[str, dict] = {}
 SLOTS = threading.BoundedSemaphore(4)
 
 # Seeds Python and pytest order, and with WAVES=1 makes every Icarus run write a text waveform.
@@ -52,8 +53,12 @@ def load_tasks(path: Path, ids: list[str]) -> list[dict]:
 
 
 def target(task: dict) -> str:
-    (name,) = task["output"]["context"]
-    return name
+    """The file to write. A few tasks name several files: the first one then holds all the modules."""
+    return next(iter(task["output"]["context"]))
+
+
+def left_empty(task: dict) -> list[str]:
+    return list(task["output"]["context"])[1:]
 
 
 def hide_half(task: dict) -> dict | None:
@@ -113,10 +118,20 @@ def run_limited(command: list[str], cwd: Path, env: dict, seconds: int) -> tuple
 
 
 def official_test(task: dict, design: str, seed: int, waves: bool = False, seconds: int = 60) -> dict:
-    """Run the task's own cocotb tests. status: pass, compile_error, wrong_output or timeout."""
+    """Run the task's own cocotb tests. status: pass, compile_error, wrong_output or timeout.
+
+    The seed fixes the run, so the same design on the same tests is only run once per process."""
+    key = json.dumps([task["input"]["context"], task["harness"], design, seed, waves, seconds])
+    if key not in _seen:
+        _seen[key] = _run_tests(task, design, seed, waves, seconds)
+    return dict(_seen[key])
+
+
+def _run_tests(task: dict, design: str, seed: int, waves: bool, seconds: int) -> dict:
     with SLOTS, tempfile.TemporaryDirectory(prefix="siliconloop-") as scratch:
         root = Path(scratch).resolve()
-        files = {**task["input"]["context"], target(task): design}
+        empty = {name: f"// Everything is in {target(task)}\n" for name in left_empty(task)}
+        files = {**task["input"]["context"], **empty, target(task): design}
         for name, text in files.items():
             path = root / "code" / name
             path.parent.mkdir(parents=True, exist_ok=True)

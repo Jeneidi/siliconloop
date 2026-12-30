@@ -7,12 +7,13 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 from pathlib import Path
 
-from cvdp import official_test, target
+from cvdp import left_empty, official_test, target
 
 MODEL = "claude-haiku-5-5"
 VISIBLE_SEEDS = (1, 2)  # Random stimulus the agent may see. Scoring uses other seeds.
@@ -34,7 +35,7 @@ class Model:
         path = self.folder / f"{key}.json"
         if path.exists():
             return json.loads(path.read_text())
-        for attempt in range(6):
+        for _ in range(40):
             if self.spent >= self.cap:
                 raise RuntimeError("spend cap reached")
             with SLOTS, tempfile.TemporaryDirectory() as empty:
@@ -43,14 +44,15 @@ class Model:
                         ["claude", "-p", "--model", self.name, "--setting-sources", "", "--strict-mcp-config",
                          "--tools", "", "--no-session-persistence", "--system-prompt", SYSTEM, "--output-format", "json",
                          *(["--effort", self.effort] if self.effort else [])],
-                        input=prompt, cwd=empty, capture_output=True, text=True, timeout=300,
+                        input=prompt, cwd=empty, capture_output=True, text=True, timeout=900,
                         env={**os.environ, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"})
                     reply = json.loads(done.stdout)
                 except (subprocess.TimeoutExpired, json.JSONDecodeError):
                     reply = {"is_error": True}
             if not reply.get("is_error") and str(reply.get("result", "")).strip():
                 break
-            time.sleep(5 * 2 ** attempt)
+            print("model call failed, waiting:", str(reply.get("result", reply))[:200], file=sys.stderr, flush=True)
+            time.sleep(20)
         else:
             raise RuntimeError(f"model call failed: {str(reply)[:300]}")
         usage = reply["modelUsage"][self.name]
@@ -69,8 +71,9 @@ def code_from(text: str) -> str:
 
 def task_prompt(task: dict) -> str:
     files = "".join(f"\nFile {name}:\n```\n{text}\n```\n" for name, text in task["input"]["context"].items() if text)
+    others = "".join(f"{name} stays empty, so put its modules in this file too. " for name in left_empty(task))
     return (f"{task['input']['prompt']}\n{files}\n"
-            f"Write the complete contents of the file {target(task)}. Include every module that the file needs. "
+            f"Write the complete contents of the file {target(task)}. Include every module that the file needs. {others}"
             "Keep the module names, parameters and ports that the specification gives. "
             "Answer with that one file in a single ```systemverilog block and nothing else.")
 

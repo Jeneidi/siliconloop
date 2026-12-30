@@ -66,3 +66,9 @@ If the method changes after the final run, this test is spent and a new one is n
   ($0.84 for the loop). Corrected above. The method did not change.
 - Development numbers for the strongest rival: 69 of 84 for one try with the tests, 74 of 84 with blind retries of it for
   $0.87. The loop passed 82 of 84 for $0.84.
+- Five final tasks name more than one file to write. The agent returns one file, and my script stopped on them. Now the
+  first file holds all the modules and the others stay empty. The simulator compiles them together, so the tests do not
+  change. Same rule for every arm. I found this from the error message, not from a result.
+- The run stopped once because the model calls stopped answering. It resumed from the saved replies.
+- A model call was cut off after 5 minutes and asked again. One long repair could never finish that way, so the limit is now
+  15 minutes.

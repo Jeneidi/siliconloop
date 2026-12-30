@@ -6,6 +6,7 @@ import argparse
 import json
 import random
 import sys
+import traceback
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -119,7 +120,13 @@ def main() -> None:
     ids = json.loads((DATA / "split.json").read_text())[args.split][:args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
     model = Model(args.out / "replies", args.cap)
-    run = ablate if args.ablate else run_task
+    def run(model, task, out):
+        try:
+            return (ablate if args.ablate else run_task)(model, task, out)
+        except Exception:
+            traceback.print_exc()  # The pool would hide it until this task's turn comes.
+            raise
+
     with ThreadPoolExecutor(10) as pool:
         rows = []
         for row in pool.map(lambda task: run(model, task, args.out), load_tasks(args.data, ids)):
