@@ -141,7 +141,7 @@ The tests need no model and no download. To run the saved designs again, also wi
 .venv/bin/python scripts/run_cvdp.py --recheck
 ```
 
-I did this on 30 December 2026 for SiliconLoop and for asking again with the same money. All 712 verdicts were the same as in the final run. Since then the code written for three tasks is no longer saved here, so the command now runs 175 of the 178. For the second test, `download_cvdp.py --agent` fetches 1.3 GB of real projects, and `run_trust.py --recheck` runs those designs again.
+I did this on 30 December 2026 for SiliconLoop and for both ways of asking again with the tests. All 1,050 verdicts on 175 tasks were the same as in the final run. The code for the other three tasks is not saved here, see [Data and licences](#data-and-licences). For the second test, `download_cvdp.py --agent` fetches 1.3 GB of real projects, and `run_trust.py --recheck` runs those designs again.
 
 To repeat the experiment, sign in to the Claude Code CLI. The final split makes about 1,000 calls and took several hours at four calls at a time. It costs about $6 at list price, and it can resume.
 
