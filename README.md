@@ -8,6 +8,27 @@ An agent that writes a circuit from a description, runs your tests, and repairs 
 
 Live demo: https://siliconloop.mjeneidi.com
 
+## Use it on your own circuit
+
+You need a text file that says what the circuit does, and tests written in Python with [cocotb](https://www.cocotb.org). Install as in [How to run](#how-to-run) and sign in to the Claude Code CLI. This example is in the repo:
+
+```console
+$ .venv/bin/python scripts/solve.py --spec examples/fifo/spec.md --tests examples/fifo/tests --top fifo --out fifo.sv
+Attempt 1: a test failed: AssertionError: rdata holds the last word that was popped ($0.0011)
+Attempt 2: all tests passed ($0.0019)
+Passed, also with two random seeds it had not seen. Wrote fifo.sv. 2 calls, $0.0030 at list price.
+```
+
+The description of this small queue does not say when a popped word appears on the output. The tests do, so the first try failed and the repair fixed it. This is one real run, and yours can differ. Its result is in [examples/fifo/result](examples/fifo/result/fifo.sv).
+
+- `--source other.sv` adds a file that the design uses. `--edit` starts from the file at `--out` and replaces it only when the tests pass.
+- `--cap 0.25` starts no new call after that many dollars at list price. The last call can go a little over it.
+- Before the first call it checks that your tests run, and that they fail on an empty module or on your current file. Tests that already pass cannot show anything.
+- If no design passes, it exits with 1 and saves the last one as `fifo.failed.sv`. A wrong input exits with 2.
+- The description, the Python files in the test folder and the source files go to Claude.
+
+The command uses the same loop as the results below, with one difference: the first prompt also names the top module.
+
 ## The result
 
 The tasks come from [NVIDIA CVDP](https://github.com/NVlabs/cvdp_benchmark): write a module, complete one, change one, or fix a bug. Each has its own cocotb tests. A pass means the full test set passes twice, with random seeds that no method has seen.
@@ -23,6 +44,10 @@ The tasks come from [NVIDIA CVDP](https://github.com/NVlabs/cvdp_benchmark): wri
 | **SiliconLoop** | **175 (98.3%)** | **$2.04** | |
 
 The first "ask again" rows could spend on each task at least what SiliconLoop spent there. That is a tight limit: five of the 24 tasks that the best one lost got a single call. So I added the row with up to five calls, the loop's own limit. Its extra calls also name the top module, which the first prompts did not. It gained 11 tasks and stopped at 165. SiliconLoop still passes 10 more, for less money.
+
+Two of those 10 are one coding rule, the explicit enum cast that Icarus asks for. I gave the simple method a one-line warning about it on those two tasks, and both passed on the first call. With them it would have 167, and the lead would be 4.5 points (range 1.6 to 8.3). The runs are in `data/cvdp/cast_hint.json`.
+
+The October version ran here at low effort like every other row, not at the default effort it used in October. It kept its own limit of three calls.
 
 ## On tests it has not seen
 
@@ -75,6 +100,7 @@ The October version pasted the first 6,000 characters of the raw log. On these t
 | --- | --- |
 | `src/agent.py` | Prompts, evidence, the loop and the blind retries |
 | `src/cvdp.py` | Runs a task's own tests in a scratch folder, reads the waveform, hides half of the tests |
+| `scripts/solve.py` | The command for your own description and tests |
 | `scripts/run_cvdp.py` | The first test: all methods on one split, with ranges |
 | `scripts/run_trust.py` | The second test, with half of the checks hidden |
 | `data/cvdp/final.json.gz`, `trust.json.gz` | Every final design, verdict and cost |
@@ -109,7 +135,7 @@ To repeat the experiment, sign in to the Claude Code CLI. The final split makes 
 
 The code now also shows the model the two test settings that name the top module and the files, and it can write several files. The first test ran before that, at commit `c533a48`. The second test ran with it.
 
-On macOS the tests run in a sandbox: no network, no writes outside a scratch folder. On Linux there is no sandbox, so use a container for designs you do not trust.
+On macOS the tests run in a sandbox: no network, no writes outside a scratch folder, no reading of your home folder. On Linux there is no sandbox, so use a container for designs you do not trust.
 
 To see the site: `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`
 
@@ -129,7 +155,7 @@ The first version ran on 60 [VerilogEval](https://github.com/NVlabs/verilog-eval
 
 ## Data and licences
 
-- CVDP v1.1.0 by NVIDIA: text under CC BY 4.0, code under Apache 2.0, with parts from other open source projects listed in its [NOTICE](https://huggingface.co/datasets/nvidia/cvdp-benchmark-dataset/blob/main/NOTICE). The dataset is downloaded, not copied here. The two `.json.gz` files hold designs that the model wrote for these tasks, and some change code from the dataset or from the projects in it. `site/data/cvdp.json` quotes one task.
+- CVDP v1.1.0 by NVIDIA: text under CC BY 4.0, code under Apache 2.0, with parts from other open source projects listed in its [NOTICE](https://huggingface.co/datasets/nvidia/cvdp-benchmark-dataset/blob/main/NOTICE). The dataset is downloaded, not copied here. The two `.json.gz` files hold designs that the model wrote for these tasks, and some change code from the dataset or from the projects in it. Email addresses in copied file headers are removed. `site/data/cvdp.json` quotes one task.
 - VerilogEval by NVlabs: MIT.
 - SiliconLoop: MIT.
 

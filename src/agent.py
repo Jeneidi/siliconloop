@@ -21,10 +21,16 @@ SLOTS = threading.BoundedSemaphore(4)
 SYSTEM = "You are a senior RTL engineer. You write synthesizable SystemVerilog that Icarus Verilog 13 accepts."
 
 
+def printable(text: str) -> str:
+    """Replies, logs and file names come from outside: escape what could control a terminal."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in str(text))
+
+
 class Model:
     """Claude through the logged-in CLI. Every reply and its listed price is kept on disk, keyed by sample."""
 
-    def __init__(self, folder: Path, cap_usd: float, name: str = MODEL, effort: str = "low"):
+    def __init__(self, folder: Path, cap_usd: float, name: str = MODEL, effort: str = "low", patience: int = 40):
+        self.patience = patience  # Failed calls in a row, 20 seconds apart, before it gives up.
         self.folder, self.cap, self.name, self.effort = folder, cap_usd, name, effort
         folder.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
@@ -36,7 +42,7 @@ class Model:
         path = self.folder / f"{key}.json"
         if path.exists():
             return json.loads(path.read_text())
-        for _ in range(40):
+        for _ in range(self.patience):
             if self.spent >= self.cap:
                 raise RuntimeError("spend cap reached")
             with SLOTS, tempfile.TemporaryDirectory() as empty:
@@ -52,10 +58,10 @@ class Model:
                     reply = {"is_error": True}
             if not reply.get("is_error") and str(reply.get("result", "")).strip():
                 break
-            print("model call failed, waiting:", str(reply.get("result", reply))[:200], file=sys.stderr, flush=True)
+            print("model call failed, waiting:", printable(reply.get("result", reply))[:200], file=sys.stderr, flush=True)
             time.sleep(20)
         else:
-            raise RuntimeError(f"model call failed: {str(reply)[:300]}")
+            raise RuntimeError(f"model call failed: {printable(reply)[:300]}")
         usage = reply["modelUsage"][self.name]
         saved = {"sample": sample, "text": reply["result"], "cost": usage["costUSD"], "output_tokens": usage["outputTokens"]}
         with self.lock:
@@ -154,15 +160,19 @@ def attempt(model: Model, task: dict, prompt: str, sample: str, waves: bool = Fa
 
 
 def solve(model: Model, task: dict, tries: int = 5, tests: bool = True, log: bool = True,
-          waves: bool = True, tests_first: bool = False) -> list[dict]:
-    """Write from the specification, test, and repair until the visible run passes or the tries run out."""
+          waves: bool = True, tests_first: bool = False, report=lambda attempt: None) -> list[dict]:
+    """Write from the specification, test, and repair until the visible run passes or the tries run out.
+
+    `report` gets each attempt as soon as it is tested."""
     prompt, name = task_prompt(task), "first"
     if tests_first:
         prompt, name = prompt + test_files(task) + "\nThe file must pass these tests.", "tests"
     attempts = [attempt(model, task, prompt, f"{task['id']}:{name}:0", waves)]
+    report(attempts[-1])
     while attempts[-1]["status"] != "pass" and len(attempts) < tries:
         prompt = repair_prompt(task, attempts, tests, log)
         attempts.append(attempt(model, task, prompt, f"{task['id']}:{'t' if tests_first else ''}repair:{len(attempts)}", waves))
+        report(attempts[-1])
     return attempts
 
 

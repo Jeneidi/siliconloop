@@ -25,6 +25,7 @@
     .pins .bent { stroke: var(--red); }
     .result-table:not(.all) tbody tr:nth-child(n+13) { display: none; }
     .show-all { margin-top: 1.5rem; }
+    .prose + .code { margin-top: 1.5rem; }
     .code + .verdict { margin-top: 1rem; }
     .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
     .verdict .stamp { font-size: 2.25rem; }
@@ -266,7 +267,7 @@ endmodule</pre>
           <div class="stat"><b>98.3%</b><span>SiliconLoop (175)</span></div>
         </div>
         <p class="section-note">SiliconLoop is 6 points above the best simple method, with a 95% range of 2 to 10, and it cost less: $2.04 against $2.44.</p>
-        <p class="section-note"><strong>On tests that nobody showed it, there is no clear lead.</strong> On 84 other tasks we hid half of the checks. SiliconLoop then passed the full test set on 65, asking again on 62. It is a tool for people who have good tests.</p>
+        <p class="section-note"><strong>On tests that nobody showed it, there is no clear lead.</strong> On 84 other tasks we hid half of the checks. SiliconLoop then passed the full test set on 65, asking again on 62. It is a tool for people who have good tests. <a href="#own">Run it on yours</a>.</p>
       </div>
     </section>
 
@@ -293,12 +294,23 @@ endmodule</pre>
         </div>
         <ol class="steps">
           <li><div><b>Write from the description</b><p>The first try does not see the tests. This solved 98 of 178 tasks for less than half a cent each.</p></div></li>
-          <li><div><b>Run the tests</b><p>The design runs in a simulator, with two sets of random inputs. If all tests pass, it stops here.</p></div></li>
+          <li><div><b>Run the tests</b><p>The design runs in a simulator, with two random seeds. If all tests pass, it stops here.</p></div></li>
           <li><div><b>Collect the evidence</b><p>It finds the first failed check and reads the recorded signals. It keeps the last 24 changes before the failure.</p></div></li>
           <li><div><b>Repair</b><p>Claude gets the design, the tests, the failed check and the signal table.</p></div></li>
           <li><div><b>Start over when stuck</b><p>If the same check fails again, it drops the design and starts fresh. It stops after five tries.</p></div></li>
         </ol>
       </div>
+    </section>
+
+    <section class="section wrap" id="own" aria-labelledby="own-title">
+      <h2 id="own-title" class="h2">Run it on your own circuit</h2>
+      <p class="prose">Give it a description and your own tests, written in Python with cocotb. It prints every try and its cost, and it makes no new call once your limit is spent. A design that fails your tests is never saved as the result.</p>
+      <pre class="code source-text" tabindex="0" role="region" aria-label="The command and its output">python scripts/solve.py --spec examples/fifo/spec.md --tests examples/fifo/tests --top fifo --out fifo.sv
+
+Attempt 1: a test failed: AssertionError: rdata holds the last word that was popped ($0.0011)
+Attempt 2: all tests passed ($0.0019)
+Passed, also with two random seeds it had not seen. Wrote fifo.sv. 2 calls, $0.0030 at list price.</pre>
+      <p class="fine-print">One real run of the example in the repository. You need the Claude Code CLI and Icarus Verilog.</p>
     </section>
 
     <section class="section wrap" id="try" aria-labelledby="try-title">
@@ -350,7 +362,7 @@ endmodule</pre>
         </div>
         <ol class="steps">
           <li><div><b>Dataset</b><p>NVIDIA CVDP v1.1.0, public code generation file. 262 of its 302 tasks need only Icarus Verilog. 84 tasks were used to build the method. The other 178, on 120 other designs, were not read or run until the method was fixed. The five-call limit for the simple method was added after that run.</p></div></li>
-          <li><div><b>Ranges</b><p>SiliconLoop passed 98.3%. That is 43 points above one try (36 to 51), 33 above asking again (25 to 41), 22 above our October version (15 to 29), 12 above asking again with the tests for the same money (7 to 18), and 6 above asking again with the tests up to five times (2 to 10). These are 95% ranges from 10,000 draws of whole designs, because tasks on one design are related.</p></div></li>
+          <li><div><b>Ranges</b><p>SiliconLoop passed 98.3%. That is 43 points above one try (36 to 51), 33 above asking again (25 to 41), 22 above our October version (15 to 29), 12 above asking again with the tests for the same money (7 to 18), and 6 above asking again with the tests up to five times (2 to 10). These are 95% ranges from 10,000 draws of whole designs, because tasks on one design are related. Two of the tasks that the last method failed need one coding rule, an explicit enum cast. With a warning about it that method passed both, which would make it 167, 4.5 points behind (2 to 8).</p></div></li>
           <li><div><b>Cost</b><p>At list price: $2.04 for SiliconLoop on all 178 tasks, $2.44 for asking again with the tests up to five times, $1.89 for asking again without them and $0.60 for one try. A method stops spending when a task passes.</p></div></li>
           <li><div><b>Hidden checks</b><p>84 tasks on 58 designs from two other CVDP files, 37 of them inside real open source projects. With half of the checks hidden, SiliconLoop passed the visible half on 80 and everything on 65. Asking again passed 75 and 62. The 95% range of the difference is -2 to 10 points.</p></div></li>
           <li><div><b>What failed</b><p>We tried to mark the designs that can be trusted by comparing each one with a second, separate design. On those tasks 26 of the 31 marked designs were right, no better than all designs together (65 of 80). A plain review by the same model did better, 30 of 31. That needs its own test before we use it.</p></div></li>

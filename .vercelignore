@@ -11,3 +11,4 @@ requirements.txt
 data/verilog_eval
 data/cvdp
 PLAN.md
+examples

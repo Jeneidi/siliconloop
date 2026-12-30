@@ -158,6 +158,9 @@ def recheck(data: Path) -> None:
                 if now != saved:
                     changed.append((row["id"], arm, saved, now))
     print(dict(passed), "changed verdicts:", changed or "none")
+    hint = json.loads((DATA / "cast_hint.json").read_text())["runs"]  # The rival's two extra passes with a warning.
+    for task, run in zip(load_tasks(data, [run["id"] for run in hint]), hint):
+        print(run["id"], [official_test(task, run["design"], seed)["status"] for seed in SCORING_SEEDS])
 
 
 def main() -> None:

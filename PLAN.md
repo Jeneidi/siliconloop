@@ -147,3 +147,12 @@ and the same rival also runs on the 46 tasks with hidden tests.
   range 2 to 10. So about half of the lead that I first reported came from the tight budget rule.
 - I did not run the strong rival on the 46 tasks. The 84 new tasks answer the same question. The README no longer uses the 46.
 - The loop's rules did not change after the first final test. Its prompts gained the test settings, and it can write several files.
+
+# Notes, third round (30 December 2026)
+
+- `scripts/solve.py` runs the same loop on a user's own description and tests. The loop, its prompts and the saved results did not
+  change. The command adds one line to the description: the name of the top module.
+- Two of the 13 tasks that the five-call rival failed are the enum cast rule (`fsm_seq_detector_0001` and `0023`). I added one line about
+  it to the system prompt and ran the rival on those two tasks only. Both passed on the first call. This was chosen after the
+  final result was known, so the table keeps 165 and the README gives 167 beside it: 4.5 points, range 1.6 to 8.3.
+- Email addresses in copied file headers were removed from `trust.json.gz`. The saved designs were run again after that.
