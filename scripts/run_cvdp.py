@@ -145,7 +145,7 @@ def five_calls(model: Model, data: Path) -> None:
 def again(model: Model, thinker: Model, data: Path, out: Path, jobs: int) -> None:
     """Two checks on the finished result. Neither changes the table or the method.
 
-    second_run: the loop and the best simple rival once more on every final task, all calls new.
+    second_run: the loop and the best simple rival once more on the tasks of 40 random designs, all calls new.
     medium: each method at medium effort on the tasks it failed in the first run."""
     first = json.loads(gzip.decompress((DATA / "final.json.gz").read_bytes()))["rows"]
     tasks = {t["id"]: t for t in load_tasks(data, [r["id"] for r in first])}
@@ -175,7 +175,8 @@ def again(model: Model, thinker: Model, data: Path, out: Path, jobs: int) -> Non
         return result
 
     plan = [("medium", r, [arm for arm in methods if not r["arms"][arm]["passed"]]) for r in first]
-    plan = [job for job in plan if job[2]] + [("second_run", r, list(methods)) for r in first]
+    drawn = random.Random(2).sample(sorted({r["design"] for r in first}), 40)
+    plan = [job for job in plan if job[2]] + [("second_run", r, list(methods)) for r in first if r["design"] in drawn]
     with ThreadPoolExecutor(jobs) as pool:
         results = list(pool.map(one, plan))
     saved = {kind: [r for job, r in zip(plan, results) if job[0] == kind] for kind in ("second_run", "medium")}
@@ -192,12 +193,11 @@ def again_summary(first: list[dict], saved: dict) -> dict:
     arms, second = ("loop", "tests_blind_5"), saved["second_run"]
     count = lambda rows, arm: sum(r["arms"][arm]["passed"] for r in rows if arm in r["arms"])
     cost = lambda rows, arm: round(sum(r["arms"][arm]["cost"] for r in rows if arm in r["arms"]), 3)
-    both = [{"design": a["design"], "arms": {arm: {"passed": (a["arms"][arm]["passed"] + b["arms"][arm]["passed"]) / 2}
-                                            for arm in arms}} for a, b in zip(first, second, strict=True)]
-    return {"second_run": {arm: {"passed": count(second, arm), "cost_usd": cost(second, arm)} for arm in arms},
-            "second_run_loop_minus_rival_95": interval(second, *arms),
-            "both_runs_loop_minus_rival_95": interval(both, *arms),
-            "changed_verdict": {arm: sum(a["arms"][arm]["passed"] != b["arms"][arm]["passed"] for a, b in zip(first, second))
+    first = [{r["id"]: r for r in first}[r["id"]] for r in second]
+    return {"tasks": len(second), "designs": len({r["design"] for r in second}),
+            "first_run_same_tasks": {arm: {"passed": count(first, arm), "cost_usd": cost(first, arm)} for arm in arms},
+            "second_run": {arm: {"passed": count(second, arm), "cost_usd": cost(second, arm)} for arm in arms},
+            "changed_verdict": {arm: sum(a["arms"][arm]["passed"] != b["arms"][arm]["passed"] for a, b in zip(first, second, strict=True))
                                 for arm in arms},
             "medium_on_first_run_failures": {arm: {"tasks": sum(arm in r["arms"] for r in saved["medium"]),
                                                    "passed": count(saved["medium"], arm), "cost_usd": cost(saved["medium"], arm)}

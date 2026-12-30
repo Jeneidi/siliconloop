@@ -162,13 +162,14 @@ and the same rival also runs on the 46 tasks with hidden tests.
 A reviewer passed the project and raised two fair points. The ranges cover the choice of tasks, not luck in the calls. And at medium
 effort the simple rival solved 8 of 12 tasks that it fails at low effort. Both are measured here with `run_cvdp.py --again`:
 
-- **Second run.** The loop and the best simple rival (tests in the prompt, up to five calls) run once more on all 178 final tasks, with
-  the code as it is now and no reply reused. One repeat, no more, whatever it shows. The table keeps the first run. README and site
-  report the second run next to it, with the range for the average of both.
+- **Second run.** The loop and the best simple rival (tests in the prompt, up to five calls) run once more on part of the final tasks, with
+  the code as it is now and no reply reused: 40 of the 120 designs, drawn with a fixed random seed, 63 tasks. One repeat, no more,
+  whatever it shows. The table keeps the first run. The README reports how many verdicts changed. (The first version of this plan said
+  all 178 tasks. That needs about five hours at two calls at a time, so I cut it before any call of the second run was made.)
 - **Medium effort.** Each method gets the tasks that it failed in the first run, at medium effort, up to five calls. The tasks are
   chosen by the result, so this only says how much of the lead is effort. A task whose calls hit the 8 minute limit twice counts as failed.
 
-Nothing in the method will change because of either. The 178 tasks stay a spent test. Cap: $8 for the second run, $2 for medium.
+Nothing in the method will change because of either. The 178 tasks stay a spent test. Cap: $4 for the second run, $2 for medium.
 At most two model calls at a time.
 
 The licence list of the dataset names no licence for the code behind three final tasks (the Brent-Kung adder and two VGA tasks). The
