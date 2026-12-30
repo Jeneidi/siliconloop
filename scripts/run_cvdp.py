@@ -193,12 +193,18 @@ def again_summary(first: list[dict], saved: dict) -> dict:
     arms, second = ("loop", "tests_blind_5"), saved["second_run"]
     count = lambda rows, arm: sum(r["arms"][arm]["passed"] for r in rows if arm in r["arms"])
     cost = lambda rows, arm: round(sum(r["arms"][arm]["cost"] for r in rows if arm in r["arms"]), 3)
+    rescued = {r["id"]: r["arms"]["tests_blind_5"] for r in saved["medium"] if "tests_blind_5" in r["arms"]}
+    longer = [{"design": r["design"], "arms": {"loop": r["arms"]["loop"], "rival": rescued.get(r["id"], r["arms"]["tests_blind_5"])}}
+              for r in first]
+    rival = {"passed": count(longer, "rival"), "cost_usd": round(cost(first, "tests_blind_5") + cost(saved["medium"], "tests_blind_5"), 3),
+             "loop_minus_this_95": interval(longer, "loop", "rival")}
     first = [{r["id"]: r for r in first}[r["id"]] for r in second]
     return {"tasks": len(second), "designs": len({r["design"] for r in second}),
             "first_run_same_tasks": {arm: {"passed": count(first, arm), "cost_usd": cost(first, arm)} for arm in arms},
             "second_run": {arm: {"passed": count(second, arm), "cost_usd": cost(second, arm)} for arm in arms},
             "changed_verdict": {arm: sum(a["arms"][arm]["passed"] != b["arms"][arm]["passed"] for a, b in zip(first, second, strict=True))
                                 for arm in arms},
+            "rival_low_then_medium_all_tasks": rival,
             "medium_on_first_run_failures": {arm: {"tasks": sum(arm in r["arms"] for r in saved["medium"]),
                                                    "passed": count(saved["medium"], arm), "cost_usd": cost(saved["medium"], arm)}
                                              for arm in arms}}

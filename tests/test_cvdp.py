@@ -3,6 +3,7 @@ import json
 
 import agent
 import cvdp
+import run_cvdp
 import run_trust
 
 # A made-up task in the CVDP layout, so the tests need no download and no model.
@@ -144,6 +145,13 @@ def test_published_numbers_match_the_saved_runs():
     assert (len(rows), passed) == (178, {"one": 98, "old": 136, "blind": 117, "tests_blind": 154, "tests_blind_5": 165, "loop": 175})
     site = json.loads((cvdp.ROOT / "site/data/cvdp.json").read_text())["rows"]
     assert all(sum(row[arm] for row in site) == passed[arm] for arm in ("one", "blind", "tests_blind_5", "loop"))
+    again = read("again.json.gz")
+    assert again["summary"] == json.loads(json.dumps(run_cvdp.again_summary(rows, again)))
+    rival = again["summary"]["rival_low_then_medium_all_tasks"]
+    assert (rival["passed"], rival["cost_usd"], rival["loop_minus_this_95"]) == (172, 3.211, [-0.0172, 0.0565])
+    assert {arm: cell["passed"] for arm, cell in again["summary"]["second_run"].items()} == {"loop": 63, "tests_blind_5": 60}
+    unlicensed = [cell["design"] for row in rows if row["id"] in run_cvdp.NO_LICENCE for arm in row["arms"].values() for cell in arm["attempts"]]
+    assert unlicensed and not any(unlicensed)
     trust = read("trust.json.gz")
     assert trust["summary"] == json.loads(json.dumps(run_trust.summary(trust["rows"])))
     assert trust["summary"]["unseen_tests"] == {

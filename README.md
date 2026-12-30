@@ -6,6 +6,8 @@ An agent that writes a circuit from a description, runs your tests, and repairs 
 
 **On tests that nobody showed it, it has no clear lead: 65 of 84 against 62.** So use it when you have good tests. It does not replace them.
 
+**Thinking longer closes most of the gap.** All methods ran at low effort. When the simple method may also think longer on the tasks it failed, it reaches 172 of 178, for $3.21 against $2.04. That is no longer a clear difference in passes.
+
 Live demo: https://siliconloop.mjeneidi.com
 
 ## Use it on your own circuit
@@ -27,7 +29,7 @@ The description of this small queue does not say when a popped word appears on t
 - If no design passes, it exits with 1 and saves the last one as `fifo.failed.sv`. A wrong input exits with 2.
 - The description, the Python files in the test folder and the source files go to Claude.
 
-The command uses the same loop as the results below, with one difference: the first prompt also names the top module.
+The command uses the same loop as the second test below, with one difference: the first prompt also names the top module. The first test ran on a slightly older version of the prompts, see [How to run](#how-to-run).
 
 ## The result
 
@@ -49,6 +51,21 @@ Two of those 10 are one coding rule, the explicit enum cast that Icarus asks for
 
 The October version ran here at low effort like every other row, not at the default effort it used in October. It kept its own limit of three calls.
 
+### More effort and more luck
+
+I ran two checks after the result was known. They are not part of the table, and nothing in the method changed because of them.
+
+**More effort.** I gave each method the tasks it had failed, at medium effort, with up to five new calls. The simple method then passed 7 of its 13, for $0.77 more. Together that is 172 of 178 for $3.21, with up to ten calls per task. SiliconLoop at low effort is 1.7 points ahead of that, with a 95% range of -2 to 6, so there is no clear lead. SiliconLoop at medium effort passed 1 of its 3. Another one of the 3 ran into the 8 minute limit per call.
+
+**More luck.** I ran both methods once more on 40 of the 120 designs, drawn at random (63 tasks), with all calls new:
+
+| Method, same 63 tasks | First run | Second run |
+| --- | ---: | ---: |
+| Same prompt, ask again, up to five calls | 57 | 60 |
+| **SiliconLoop** | **61** | **63** |
+
+The simple method changed its result on 3 tasks and SiliconLoop on 2, each time from failed to passed. So a new run of the whole table could move by a few tasks. SiliconLoop was ahead in both runs. All runs are in `data/cvdp/again.json.gz`.
+
 ## On tests it has not seen
 
 Passing tests you can read is easier than being right. For a second test I took 84 new tasks from two other CVDP files, 37 of them inside real open source projects. I hid half of the checks from every method. The full test set decided.
@@ -58,7 +75,7 @@ Passing tests you can read is easier than being right. For a second test I took 
 | Tests in the prompt, ask again, up to five calls | 75 of 84 | 62 (74%) | $1.44 |
 | **SiliconLoop**, up to five calls | 80 of 84 | 65 (77%) | $1.42 |
 
-The difference is 3.6 points, with a 95% range of -2 to 10. That is a tie. Some hidden checks test what neither the description nor the visible tests settle, such as the name of an inner signal or the exact cycle of a value. A repair loop has nothing to repair there, because everything it can run passes.
+The difference is 3.6 points, with a 95% range of -2 to 10. That is a tie. Nine of the 58 designs share a name with a design in the first final test, though none with a development design. Without them it is 57 against 54 of 73, still a tie. Some hidden checks test what neither the description nor the visible tests settle, such as the name of an inner signal or the exact cycle of a value. A repair loop has nothing to repair there, because everything it can run passes.
 
 **What I tried, and it failed.** I wanted SiliconLoop to say which finished designs you can trust. It wrote a second design on its own, wrote new input signals, and compared the two circuits. On the development tasks the designs it trusted were right 43 times of 46. On the final tasks they were not better than the rest:
 
@@ -104,6 +121,7 @@ The October version pasted the first 6,000 characters of the raw log. On these t
 | `scripts/run_cvdp.py` | The first test: all methods on one split, with ranges |
 | `scripts/run_trust.py` | The second test, with half of the checks hidden |
 | `data/cvdp/final.json.gz`, `trust.json.gz` | Every final design, verdict and cost |
+| `data/cvdp/again.json.gz` | The second run and the runs at medium effort |
 | `data/cvdp/parts.json` | Results with one part removed |
 
 ## How to run
@@ -123,7 +141,7 @@ The tests need no model and no download. To run the saved designs again, also wi
 .venv/bin/python scripts/run_cvdp.py --recheck
 ```
 
-I did this on 30 December 2026 for SiliconLoop and for asking again with the same money. All 712 verdicts were the same as in the final run. For the second test, `download_cvdp.py --agent` fetches 1.3 GB of real projects, and `run_trust.py --recheck` runs those designs again.
+I did this on 30 December 2026 for SiliconLoop and for asking again with the same money. All 712 verdicts were the same as in the final run. Since then the code written for three tasks is no longer saved here, so the command now runs 175 of the 178. For the second test, `download_cvdp.py --agent` fetches 1.3 GB of real projects, and `run_trust.py --recheck` runs those designs again.
 
 To repeat the experiment, sign in to the Claude Code CLI. The final split makes about 1,000 calls and took several hours at four calls at a time. It costs about $6 at list price, and it can resume.
 
@@ -131,9 +149,10 @@ To repeat the experiment, sign in to the Claude Code CLI. The final split makes 
 .venv/bin/python scripts/run_cvdp.py --split final --out data/cvdp/runs/again
 .venv/bin/python scripts/run_cvdp.py --split dev --ablate --out data/cvdp/runs/parts
 .venv/bin/python scripts/run_trust.py --split final --out data/cvdp/runs/trust
+.venv/bin/python scripts/run_cvdp.py --again --out data/cvdp/runs/second
 ```
 
-The code now also shows the model the two test settings that name the top module and the files, and it can write several files. The first test ran before that, at commit `c533a48`. The second test ran with it.
+The code now also shows the model the two test settings that name the top module and the files, and it can write several files. The first test ran before that, on the code in the commit "Say random seeds, not random inputs". The second test ran with it, and so did the second run on 63 tasks.
 
 On macOS the tests run in a sandbox: no network, no writes outside a scratch folder, no reading of your home folder. On Linux there is no sandbox, so use a container for designs you do not trust.
 
@@ -141,7 +160,7 @@ To see the site: `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`
 
 ## Limits
 
-- One model at low effort, one run per task. The ranges cover the choice of tasks, not a second run of the model.
+- One model at low effort. The tables show one run per task, and the ranges cover the choice of tasks, not luck in the calls. With more effort the simple method nearly catches up, see [above](#more-effort-and-more-luck).
 - The loop reads the tests. This is not the official CVDP setting, where the model sees only the description. Do not compare 98% with the CVDP leaderboard.
 - Many tests use fixed inputs, so new seeds change nothing for them. The test with hidden checks is the stronger one.
 - When the description and the tests disagree, the loop follows the tests. In some repairs the code says so in a comment. A wrong test gives a wrong circuit.
@@ -155,7 +174,7 @@ The first version ran on 60 [VerilogEval](https://github.com/NVlabs/verilog-eval
 
 ## Data and licences
 
-- CVDP v1.1.0 by NVIDIA: text under CC BY 4.0, code under Apache 2.0, with parts from other open source projects listed in its [NOTICE](https://huggingface.co/datasets/nvidia/cvdp-benchmark-dataset/blob/main/NOTICE). The dataset is downloaded, not copied here. The two `.json.gz` files hold designs that the model wrote for these tasks, and some change code from the dataset or from the projects in it. Email addresses in copied file headers are removed. `site/data/cvdp.json` quotes one task.
+- CVDP v1.1.0 by NVIDIA: text under CC BY 4.0, code under Apache 2.0, with parts from other open source projects listed in its [NOTICE](https://huggingface.co/datasets/nvidia/cvdp-benchmark-dataset/blob/main/NOTICE). The dataset is downloaded, not copied here. The two `.json.gz` files hold designs that the model wrote for these tasks, and some change code from the dataset or from the projects in it. The dataset names no licence for the code behind three tasks (one adder and two VGA tasks), so the designs written for them are left out. Every method passed those three. Email addresses in copied file headers are removed. `site/data/cvdp.json` quotes one task.
 - VerilogEval by NVlabs: MIT.
 - SiliconLoop: MIT.
 

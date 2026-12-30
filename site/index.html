@@ -266,7 +266,7 @@ endmodule</pre>
           <div class="stat"><b>92.7%</b><span>Given the tests, asked again (165)</span></div>
           <div class="stat"><b>98.3%</b><span>SiliconLoop (175)</span></div>
         </div>
-        <p class="section-note">SiliconLoop is 6 points above the best simple method, with a 95% range of 2 to 10, and it cost less: $2.04 against $2.44.</p>
+        <p class="section-note">SiliconLoop is 6 points above the best simple method, with a 95% range of 2 to 10, and it cost less: $2.04 against $2.44. All methods ran at low effort. When the simple method may think longer on the tasks it failed, it reaches 172 for $3.21. That is no longer a clear difference in passes.</p>
         <p class="section-note"><strong>On tests that nobody showed it, there is no clear lead.</strong> On 84 other tasks we hid half of the checks. SiliconLoop then passed the full test set on 65, asking again on 62. It is a tool for people who have good tests. <a href="#own">Run it on yours</a>.</p>
       </div>
     </section>
@@ -358,12 +358,13 @@ Passed, also with two random seeds it had not seen. Wrote fifo.sv. 2 calls, $0.0
         <div>
           <h2 id="technical-title" class="h2">Technical details</h2>
           <p class="prose">Claude Haiku 5.5 (claude-haiku-5-5, low effort) wrote all designs through the Claude Code CLI. Icarus Verilog 13.0 and cocotb 2.0.1 ran them.</p>
-          <p class="fine-print">One model, one run per task. The tasks are public, so the model may have seen some of them in training. Passing tests is not proof that a circuit is right for every input.</p>
+          <p class="fine-print">One model. The table shows one run per task. The tasks are public, so the model may have seen some of them in training. Passing tests is not proof that a circuit is right for every input.</p>
         </div>
         <ol class="steps">
           <li><div><b>Dataset</b><p>NVIDIA CVDP v1.1.0, public code generation file. 262 of its 302 tasks need only Icarus Verilog. 84 tasks were used to build the method. The other 178, on 120 other designs, were not read or run until the method was fixed. The five-call limit for the simple method was added after that run.</p></div></li>
           <li><div><b>Ranges</b><p>SiliconLoop passed 98.3%. That is 43 points above one try (36 to 51), 33 above asking again (25 to 41), 22 above our October version (15 to 29), 12 above asking again with the tests for the same money (7 to 18), and 6 above asking again with the tests up to five times (2 to 10). These are 95% ranges from 10,000 draws of whole designs, because tasks on one design are related. Two of the tasks that the last method failed need one coding rule, an explicit enum cast. With a warning about it that method passed both, which would make it 167, 4.5 points behind (2 to 8).</p></div></li>
           <li><div><b>Cost</b><p>At list price: $2.04 for SiliconLoop on all 178 tasks, $2.44 for asking again with the tests up to five times, $1.89 for asking again without them and $0.60 for one try. A method stops spending when a task passes.</p></div></li>
+          <li><div><b>More effort, more luck</b><p>Two checks after the result was known. At medium effort, asking again with the tests passed 7 of the 13 tasks it had failed. That makes 172, 1.7 points behind SiliconLoop at low effort (range -2 to 6). We also ran both methods again on 63 tasks from 40 random designs. SiliconLoop passed 63, up from 61. Asking again passed 60, up from 57.</p></div></li>
           <li><div><b>Hidden checks</b><p>84 tasks on 58 designs from two other CVDP files, 37 of them inside real open source projects. With half of the checks hidden, SiliconLoop passed the visible half on 80 and everything on 65. Asking again passed 75 and 62. The 95% range of the difference is -2 to 10 points.</p></div></li>
           <li><div><b>What failed</b><p>We tried to mark the designs that can be trusted by comparing each one with a second, separate design. On those tasks 26 of the 31 marked designs were right, no better than all designs together (65 of 80). A plain review by the same model did better, 30 of 31. That needs its own test before we use it.</p></div></li>
           <li><div><b>Parts removed</b><p>On the 84 development tasks the full loop passed 82. Without the test files in the repair it passed 70, and without the log and the signal table 76. Without only the signal table it still passed 82, so that table did not help here.</p></div></li>

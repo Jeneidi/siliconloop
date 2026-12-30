@@ -174,3 +174,14 @@ At most two model calls at a time.
 
 The licence list of the dataset names no licence for the code behind three final tasks (the Brent-Kung adder and two VGA tasks). The
 code written for them is no longer saved in the repo. Their verdicts stay: every method passed all three.
+
+**Result.** Medium effort: the rival passed 7 of its 13 failures ($0.77), the loop 1 of its 3 (one of them hit the time limit). The rival
+with both efforts has 172 of 178 for $3.21, and the loop at low effort is 1.7 points ahead, range -2 to 6. So the clear lead in passes holds
+only at the same effort. Second run, 63 tasks: loop 63 (first run 61), rival 60 (57). Verdicts changed on 2 and 3 tasks, all from failed to
+passed. The method did not change. Idea for later, on new tasks only: move to medium effort when the loop is stuck.
+
+Nine of the 58 designs in the second final test share a name with a design in the first final test. None shares a name with a
+development design. Without the nine it is 57 against 54 of 73, range -2 to 12 points.
+
+For publishing, the email addresses and the code for the three tasks without a licence were also taken out of the data files in the older
+commits. Dates, messages, plans, results and all other files in those commits are unchanged.
