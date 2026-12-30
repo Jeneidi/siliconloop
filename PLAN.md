@@ -31,7 +31,8 @@ By design name, with a hash, so tasks on one design stay together (`data/cvdp/sp
 5. At most five calls per task.
 
 Development result: 82 of 84 passed with the visible seeds before rule 4 and seed 2 were added. One of the two failures
-passed after rule 4. Tests in the prompt from the start, then repair, did as well but costs more, so step 1 stays without them.
+passed after rule 4. Tests in the prompt from the start, then repair, did as well at about the same cost. Step 1 stays without them, so a design
+is only shaped by the tests when it fails them.
 
 ## Rivals, same model, same effort setting, same first try where the prompt is the same
 - `one`: one try from the specification.
@@ -59,3 +60,9 @@ Parts of the method (tests, log and waveform) are removed one at a time on the d
 stops at $12.
 
 If the method changes after the final run, this test is spent and a new one is needed.
+
+## Notes added while the final test was running, before any final result was read
+- The first version of this file said that tests in the prompt from the start cost more. The bill says about the same
+  ($0.84 for the loop). Corrected above. The method did not change.
+- Development numbers for the strongest rival: 69 of 84 for one try with the tests, 74 of 84 with blind retries of it for
+  $0.87. The loop passed 82 of 84 for $0.84.

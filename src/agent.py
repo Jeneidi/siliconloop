@@ -110,15 +110,15 @@ def evidence(result: dict) -> str:
     return text
 
 
-def repair_prompt(task: dict, attempts: list[dict], tests: bool) -> str:
+def repair_prompt(task: dict, attempts: list[dict], tests: bool = True, log: bool = True) -> str:
     history = [a["check"] for a in attempts]
-    seen = "".join(f"\n- attempt {i}: {line}" for i, line in enumerate(history, 1))
+    seen = "".join(f"\n- attempt {i}: {line}" for i, line in enumerate(history, 1)) if log else " not shown."
     if history[-1] in history[:-1]:  # Same failure again: the design is anchored on a wrong idea, so drop it.
         return (task_prompt(task) + (test_files(task) if tests else "") + "\nThe file must pass these tests. "
                 f"Earlier versions failed them:{seen}\nStart again from the specification and the tests.")
     return (task_prompt(task) + (test_files(task) if tests else "") +
             f"\nYour last version of {target(task)} failed the project's tests:\n```systemverilog\n{attempts[-1]['design']}```\n\n"
-            f"{evidence(attempts[-1])}\n\nFailures so far:{seen}\n\n"
+            f"{evidence(attempts[-1]) if log else ''}\n\nFailures so far:{seen}\n\n"
             "Find the cause before you write. Compare what the check expected with the waveform, cycle by cycle, and work out "
             "the exact timing, names, widths and reset the tests rely on. Where the specification is silent or disagrees, "
             "follow the tests. Implement the general behaviour: never hard-code test values. "
@@ -135,11 +135,12 @@ def attempt(model: Model, task: dict, prompt: str, sample: str, waves: bool = Fa
     return {"design": design, "cost": reply["cost"], "check": failed_check(result), **result}
 
 
-def solve(model: Model, task: dict, tries: int = 5, tests: bool = True, waves: bool = True) -> list[dict]:
+def solve(model: Model, task: dict, tries: int = 5, tests: bool = True, log: bool = True,
+          waves: bool = True) -> list[dict]:
     """Write from the specification, test, and repair until the visible run passes or the tries run out."""
     attempts = [attempt(model, task, task_prompt(task), f"{task['id']}:first:0", waves)]
     while attempts[-1]["status"] != "pass" and len(attempts) < tries:
-        prompt = repair_prompt(task, attempts, tests)
+        prompt = repair_prompt(task, attempts, tests, log)
         attempts.append(attempt(model, task, prompt, f"{task['id']}:repair:{len(attempts)}", waves))
     return attempts
 
